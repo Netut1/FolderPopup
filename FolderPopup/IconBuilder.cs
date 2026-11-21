@@ -1,5 +1,9 @@
-﻿using System.IO;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -23,6 +27,7 @@ public static class IconBuilder
 
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
 
+    // Содержимое реальной папки без скрытых файлов
     public static List<string> GetItems(string folder)
     {
         try
@@ -35,27 +40,47 @@ public static class IconBuilder
         catch { return new(); }
     }
 
-    // Чёткая иконка через Shell (до 256 px); если не вышло, старый способ
-    public static BitmapSource? GetIcon(string path, int size = 64)
+    // Иконка только через Shell; null, если не вышло (несколько попыток с разными флагами)
+    public static BitmapSource? GetShellIcon(string path, int size, int tries = 3)
+    {
+        int[] flagSets = { 0x4 | 0x1, 0x1, 0x0 };   // ICONONLY|BIGGERSIZEOK, BIGGERSIZEOK, по умолчанию
+        for (int i = 0; i < tries; i++)
+        {
+            try
+            {
+                var iid = typeof(IShellItemImageFactory).GUID;
+                if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var f) == 0 &&
+                    f.GetImage(new SIZE { cx = size, cy = size }, flagSets[i % flagSets.Length], out var hbm) == 0)
+                {
+                    try
+                    {
+                        var bs = Imaging.CreateBitmapSourceFromHBitmap(
+                            hbm, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                        bs.Freeze();
+                        return bs;
+                    }
+                    finally { DeleteObject(hbm); }
+                }
+            }
+            catch { }
+            if (i < tries - 1) Thread.Sleep(150);
+        }
+        return null;
+    }
+
+    // Для содержимого реальных папок: Shell, а если не вышло, старый способ
+    public static BitmapSource? GetIcon(string path, int size = 64) =>
+        GetShellIcon(path, size) ?? GetIconOld(path);
+
+    // Существует ли элемент оболочки (например, shell:AppsFolder\...)
+    public static bool ShellItemExists(string parsingName)
     {
         try
         {
             var iid = typeof(IShellItemImageFactory).GUID;
-            if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var f) == 0 &&
-                f.GetImage(new SIZE { cx = size, cy = size }, 0x4 | 0x1, out var hbm) == 0)
-            {
-                try
-                {
-                    var bs = Imaging.CreateBitmapSourceFromHBitmap(
-                        hbm, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                    bs.Freeze();
-                    return bs;
-                }
-                finally { DeleteObject(hbm); }
-            }
+            return SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out _) == 0;
         }
-        catch { }
-        return GetIconOld(path);
+        catch { return false; }
     }
 
     static BitmapSource? GetIconOld(string path)
@@ -72,22 +97,38 @@ public static class IconBuilder
         catch { return null; }
     }
 
+    // Наша собственная иконка из PNG-файла
+    public static BitmapImage? LoadPng(string path)
+    {
+        try
+        {
+            if (path.Length == 0 || !File.Exists(path)) return null;
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            bi.UriSource = new Uri(path);
+            bi.EndInit();
+            bi.Freeze();
+            return bi;
+        }
+        catch { return null; }
+    }
+
     static string Hash(string s) => Convert.ToHexString(
         System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(s))).Substring(0, 8);
 
-    public static string IconDir(string folder) => Path.Combine(
-        Config.Dir, "icons", Hash(folder.ToLowerInvariant()));
-
-    // Рисует иконку 3x3 и возвращает путь к .ico (имя зависит от состава папки и темы)
-    public static string Build(string folder)
+    // Рисует иконку 3x3 для ярлыка попапа из наших PNG (Shell не используется)
+    public static string BuildDesktopIcon(PopupDef p)
     {
-        var items = GetItems(folder).Take(9).ToList();
         bool light = Theme.IsLight;
-
-        var dir = IconDir(folder);
+        var items = p.Items.Take(9).ToList();
+        var dir = Path.Combine(p.Dir, "desktop");
         Directory.CreateDirectory(dir);
-        var key = light + "|" + string.Join("|", items);
-        var icoPath = Path.Combine(dir, Hash(key) + ".ico");
+
+        var key = Hash(light + "|" + string.Join("|", items.Select(i =>
+            i.Id + ":" + (File.Exists(i.IconPath) ? File.GetLastWriteTimeUtc(i.IconPath).Ticks : 0))));
+        var icoPath = Path.Combine(dir, key + ".ico");
         if (File.Exists(icoPath)) return icoPath;
 
         const int S = 256;
@@ -101,8 +142,9 @@ public static class IconBuilder
             double pad = 30, cell = (S - 2 * pad) / 3;
             for (int i = 0; i < items.Count; i++)
             {
-                var bmp = GetIcon(items[i], 96);
-                if (bmp == null) continue;dc.DrawImage(bmp, new Rect(pad + (i % 3) * cell + 6, pad + (i / 3) * cell + 6, cell - 12, cell - 12));
+                var bmp = LoadPng(items[i].IconPath);
+                if (bmp == null) continue;   // иконки ещё нет: слот пустой, потом пересоберём
+                dc.DrawImage(bmp, new Rect(pad + (i % 3) * cell + 6, pad + (i / 3) * cell + 6, cell - 12, cell - 12));
             }
         }
         var rtb = new RenderTargetBitmap(S, S, 96, 96, PixelFormats.Pbgra32);
@@ -111,12 +153,12 @@ public static class IconBuilder
         return icoPath;
     }
 
-    // Удаляет старые иконки этой папки, оставляя только актуальную
-    public static void Cleanup(string keep)
+    // Удаляет старые иконки ярлыка этого попапа, оставляя актуальную
+    public static void CleanupDesktopIcons(PopupDef p, string keep)
     {
         try
         {
-            foreach (var f in Directory.EnumerateFiles(Path.GetDirectoryName(keep)!, "*.ico"))
+            foreach (var f in Directory.EnumerateFiles(Path.Combine(p.Dir, "desktop"), "*.ico"))
                 if (!string.Equals(f, keep, StringComparison.OrdinalIgnoreCase))
                     try { File.Delete(f); } catch { }
         }

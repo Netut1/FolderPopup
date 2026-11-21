@@ -1,4 +1,6 @@
-﻿using Microsoft.Win32;
+using System;
+using System.Windows;
+using Microsoft.Win32;
 namespace FolderPopup;
 
 public static class Theme
@@ -17,5 +19,19 @@ public static class Theme
             }
             catch { return true; }
         }
+    }
+
+    // Подключает палитру светлой или тёмной темы; вызывается при запуске приложения
+    public static void Apply()
+    {
+        try
+        {
+            var dict = new ResourceDictionary
+            {
+                Source = new Uri(IsLight ? "Themes/Light.xaml" : "Themes/Dark.xaml", UriKind.Relative)
+            };
+            Application.Current.Resources.MergedDictionaries.Add(dict);
+        }
+        catch { }
     }
 }

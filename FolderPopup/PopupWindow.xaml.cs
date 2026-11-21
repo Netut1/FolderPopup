@@ -1,5 +1,8 @@
-﻿using System.Diagnostics;
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
@@ -7,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Microsoft.Win32;
 namespace FolderPopup;
 
 public partial class PopupWindow : Window
@@ -19,34 +23,50 @@ public partial class PopupWindow : Window
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
 
-    readonly string _root;                  // папка, на которую ведёт ярлык
-    readonly Stack<string> _back = new();   // история для кнопки «Назад»
-    string _current;
-    List<string> _items = new();
+    // Ячейка: либо элемент попапа (наши данные), либо содержимое реальной папки
+    sealed class Entry
+    {
+        public string Name = "";
+        public PopupItem? Item;
+        public string FullPath = "";
+        public bool IsDir;
+    }
+
+    readonly PopupDef _popup;
+    readonly Stack<string?> _back = new();   // для кнопки «Назад»: null = корень попапа
+    string? _folder;                         // null = корень попапа, иначе реальная папка
+    List<Entry> _entries = new();
+    readonly Dictionary<string, Image> _imgById = new();
     int _page;
-    volatile int _loadId;                   // отменяет устаревшую загрузку иконок
+    volatile int _loadId;                    // отменяет устаревшую загрузку иконок
+    bool _busy, _closed;
 
     readonly bool _light = Theme.IsLight;
     readonly Color _fgColor;
     readonly Brush _fg;
 
-    public PopupWindow(string folder)
+    public PopupWindow(PopupDef popup)
     {
         InitializeComponent();
-        Left = Top = -10000;                // пока не посчитали позицию, окно за экраном
-        _root = _current = folder;
+        _popup = popup;
+        Left = Top = -10000;                 // пока не посчитали позицию, окно за экраном
         Cells.Columns = Cols; Cells.Rows = Rows;
 
         _fgColor = _light ? Color.FromRgb(0x1A, 0x1A, 0x1A) : Colors.White;
         _fg = new SolidColorBrush(_fgColor);
         FolderTitle.Foreground = BackBtn.Foreground = OpenBtn.Foreground = _fg;
 
-        Deactivated += (_, _) => Close();
+        Deactivated += (_, _) => { if (!_busy) CloseSafe(); };
+        Closed += (_, _) => _closed = true;
         SourceInitialized += OnSourceInit;
         Loaded += OnLoaded;
 
-        Navigate(folder);
+        ShowLocation(null);
     }
+
+    void CloseSafe() { if (!_closed) Close(); }
+
+    // ---------- окно ----------
 
     void OnSourceInit(object? s, EventArgs e)
     {
@@ -57,8 +77,8 @@ public partial class PopupWindow : Window
             var m = new MARGINS { L = -1, R = -1, T = -1, B = -1 };
             DwmExtendFrameIntoClientArea(h, ref m);
             int v = _light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref v, 4);   // тема окна
-            v = 3; DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
-            v = 2; DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+            v = 3;                  DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
+            v = 2;                  DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
         }
         else   // запасной вариант для Windows 10: полупрозрачный фон
         {
@@ -76,33 +96,58 @@ public partial class PopupWindow : Window
         Left = Math.Clamp(x - ActualWidth / 2, wa.Left, wa.Right - ActualWidth);
         Top = Math.Clamp(y - ActualHeight / 2, wa.Top, wa.Bottom - ActualHeight);
         Activate();
+
+        EnsureIcons();
         RefreshShortcutIcon();
     }
 
-    void Navigate(string folder)
+    // ---------- что показываем ----------
+
+    void ShowLocation(string? folder)
     {
-        _current = folder;
-        _items = IconBuilder.GetItems(folder);
-        FolderTitle.Text = Path.GetFileName(folder.TrimEnd('\\'));
+        _folder = folder;
+        if (folder == null)
+        {
+            FolderTitle.Text = _popup.Name;
+            _entries = _popup.Items.Select(i => new Entry { Name = i.Name, Item = i, IsDir = i.Kind == "folder" }).ToList();
+        }
+        else
+        {
+            var n = Path.GetFileName(folder.TrimEnd('\\'));
+            FolderTitle.Text = n.Length > 0 ? n : folder;
+            _entries = IconBuilder.GetItems(folder).Select(p => new Entry
+            {
+                Name = Directory.Exists(p) ? Path.GetFileName(p) : Path.GetFileNameWithoutExtension(p),
+                FullPath = p,
+                IsDir = Directory.Exists(p)
+            }).ToList();
+        }
         BackBtn.Visibility = _back.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowPage(0, force: true);
     }
 
-    void GoBack() { if (_back.Count > 0) Navigate(_back.Pop()); }
+    void GoBack() { if (_back.Count > 0) ShowLocation(_back.Pop()); }
 
     void ShowPage(int page, bool force = false)
     {
-        int pages = Math.Max(1, (_items.Count + PageSize - 1) / PageSize);
+        int pages = Math.Max(1, (_entries.Count + PageSize - 1) / PageSize);
         int p = Math.Clamp(page, 0, pages - 1);
         if (p == _page && !force) return;
         _page = p;
+
         Cells.Children.Clear();
-        var jobs = new List<(string path, Image img)>();
-        foreach (var path in _items.Skip(_page * PageSize).Take(PageSize))
+        _imgById.Clear();
+        var live = new List<(string path, Image img)>();
+        foreach (var en in _entries.Skip(_page * PageSize).Take(PageSize))
         {
             var img = new Image { Width = 48, Height = 48, Margin = new Thickness(0, 0, 0, 6) };
-            Cells.Children.Add(MakeCell(path, img));
-            jobs.Add((path, img));
+            if (en.Item != null)
+            {
+                img.Source = IconBuilder.LoadPng(en.Item.IconPath);   // наша собственная иконка
+                _imgById[en.Item.Id] = img;
+            }
+            else live.Add((en.FullPath, img));                         // содержимое реальной папки: иконки у Windows
+            Cells.Children.Add(MakeCell(en, img));
         }
 
         Dots.Children.Clear();
@@ -110,27 +155,34 @@ public partial class PopupWindow : Window
             for (int i = 0; i < pages; i++)
                 Dots.Children.Add(new System.Windows.Shapes.Ellipse
                 {
-                    Width = 7,
-                    Height = 7,
-                    Margin = new Thickness(3, 0, 3, 0),
+                    Width = 7, Height = 7, Margin = new Thickness(3, 0, 3, 0),
                     Fill = new SolidColorBrush(Color.FromArgb(i == _page ? (byte)255 : (byte)90,
                                                               _fgColor.R, _fgColor.G, _fgColor.B))
                 });
 
-        LoadIcons(jobs);
+        if (live.Count > 0) LoadIcons(live);
     }
 
-    // Иконки грузятся в фоне, чтобы медленный ярлык не тормозил окно
+    // Иконки реальных папок грузятся в фоне; не получившиеся пробуем ещё раз через 0,7 с
     void LoadIcons(List<(string path, Image img)> jobs)
     {
         int id = ++_loadId;
         var t = new Thread(() =>
         {
-            foreach (var (path, img) in jobs)
+            var failed = new List<(string path, Image img)>();
+            foreach (var j in jobs)
             {
                 if (id != _loadId) return;
-                var bmp = IconBuilder.GetIcon(path, 64);
-                Dispatcher.InvokeAsync(() => { if (id == _loadId) img.Source = bmp; });
+                var bmp = IconBuilder.GetShellIcon(j.path, 64);
+                if (bmp == null) failed.Add(j); else SetIcon(j.img, bmp, id);
+            }
+            if (failed.Count == 0) return;
+
+            Thread.Sleep(700);
+            foreach (var j in failed)
+            {
+                if (id != _loadId) return;
+                SetIcon(j.img, IconBuilder.GetIcon(j.path, 64), id);
             }
         });
         t.SetApartmentState(ApartmentState.STA);
@@ -138,68 +190,169 @@ public partial class PopupWindow : Window
         t.Start();
     }
 
-    UIElement MakeCell(string path, Image img)
+    void SetIcon(Image img, System.Windows.Media.Imaging.BitmapSource? bmp, int id) =>
+        Dispatcher.InvokeAsync(() => { if (id == _loadId) img.Source = bmp; });
+
+    UIElement MakeCell(Entry en, Image img)
     {
-        var name = Directory.Exists(path) ? Path.GetFileName(path) : Path.GetFileNameWithoutExtension(path);
+        bool missing = en.Item != null && !en.Item.Exists();
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(img);
         panel.Children.Add(new TextBlock
         {
-            Text = name,
-            Foreground = _fg,
-            FontSize = 12,
-            MaxHeight = 32,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
+            Text = en.Name, Foreground = _fg, FontSize = 12, MaxHeight = 32,
+            TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(4, 0, 4, 0)
         });
         var hover = new SolidColorBrush(_light ? Color.FromArgb(40, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
         var cell = new Border
         {
-            Width = 92,
-            Height = 100,
-            CornerRadius = new CornerRadius(12),
-            Background = Brushes.Transparent,
-            Child = panel,
-            Cursor = Cursors.Hand
+            Width = 92, Height = 100, CornerRadius = new CornerRadius(12),
+            Background = Brushes.Transparent, Child = panel, Cursor = Cursors.Hand,
+            Opacity = missing ? 0.45 : 1,
+            ToolTip = missing ? "Не найдено" : null,
+            ContextMenu = BuildMenu(en)
         };
         cell.MouseEnter += (_, _) => cell.Background = hover;
         cell.MouseLeave += (_, _) => cell.Background = Brushes.Transparent;
-        cell.MouseLeftButtonUp += (_, _) => OpenItem(path);
-        // ПКМ: подпапка открывается в Проводнике; для файла или ярлыка открывается показанная сейчас папка
-        cell.MouseRightButtonUp += (_, _) => OpenInExplorer(Directory.Exists(path) ? path : _current);
+        cell.MouseLeftButtonUp += (_, _) => OnClick(en);
         return cell;
     }
 
-    void OpenItem(string path)
+    // ---------- действия ----------
+
+    void OnClick(Entry en)
     {
-        if (Directory.Exists(path)) { _back.Push(_current); Navigate(path); return; }   // попап в попапе
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { }
-        Close();
+        var it = en.Item;
+        if (it != null)
+        {
+            if (!it.Exists() || (it.Kind == "startapp" && !StartApps.Exists(it.Target))) { HandleMissing(it); return; }
+            if (it.Kind == "folder") { _back.Push(_folder); ShowLocation(it.Target); return; }   // попап в попапе
+            try { Store.Launch(it); CloseSafe(); }
+            catch (Exception ex) { Info($"Не удалось открыть «{it.Name}»:\n{ex.Message}"); }
+            return;
+        }
+
+        if (en.IsDir) { _back.Push(_folder); ShowLocation(en.FullPath); return; }
+        try { Process.Start(new ProcessStartInfo(en.FullPath) { UseShellExecute = true }); CloseSafe(); }
+        catch (Exception ex) { Info($"Не удалось открыть «{en.Name}»:\n{ex.Message}"); }
     }
 
-    void OpenInExplorer(string folder)
+
+    static string OriginalPath(PopupItem it) =>
+        it.Kind == "link" ? (File.Exists(it.Source) ? it.Source : it.RunPath) : it.Target;
+
+    void Reveal(string path)
     {
-        try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); } catch { }
-        Close();
+        if (File.Exists(path) || Directory.Exists(path))
+        {
+            try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
+            CloseSafe();
+        }
+        else Info("Не найдено:\n" + path);
+    }
+
+    void RemoveItem(PopupItem it)
+    {
+        Store.RemoveItem(_popup, it);
+        ShowLocation(_folder);
+        RefreshShortcutIcon();
+    }
+
+    // Элемент не найден: приложение предлагаем убрать, остальное можно перенести или убрать
+    void HandleMissing(PopupItem it)
+    {
+        _busy = true;
+        try
+        {
+            if (it.Kind == "app" || it.Kind == "startapp")
+            {
+                var r = MessageBox.Show(this, $"Приложение «{it.Name}» не найдено.\n\nУбрать его из попапа?",
+                    "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes) RemoveItem(it);
+            }
+            else
+            {
+                var r = MessageBox.Show(this,
+                    $"«{it.Name}» не найден (возможно, его переместили).\n\nДа: указать новое расположение\nНет: убрать из попапа\nОтмена: ничего не делать",
+                    "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes) Relocate(it);
+                else if (r == MessageBoxResult.No) RemoveItem(it);
+            }
+        }
+        finally { _busy = false; if (!_closed) Activate(); }
+    }
+
+    void Relocate(PopupItem it)
+    {
+        string? path = null;
+        if (it.Kind == "folder")
+        {
+            var d = new OpenFolderDialog { Title = $"Новое расположение «{it.Name}»" };
+            if (d.ShowDialog(this) == true) path = d.FolderName;
+        }
+        else
+        {
+            var d = new OpenFileDialog { Title = $"Новое расположение «{it.Name}»" };
+            if (d.ShowDialog(this) == true) path = d.FileName;
+        }
+        if (path == null) return;
+
+        it.Target = path;
+        try { File.Delete(it.IconPath); } catch { }
+        Store.Save(_popup);
+        Store.SaveIcon(_popup, it);
+        ShowLocation(_folder);
+        RefreshShortcutIcon();
+    }
+
+    void Info(string text)
+    {
+        _busy = true;
+        try { MessageBox.Show(this, text, "Folder Popup"); }
+        finally { _busy = false; if (!_closed) Activate(); }
     }
 
     void Back_Click(object sender, RoutedEventArgs e) => GoBack();
-    void Open_Click(object sender, RoutedEventArgs e) => OpenInExplorer(_current);
 
-    // Иконка ярлыка на рабочем столе пересобирается при открытии, если состав папки изменился
+    // Кнопка «↗»: в корне попапа показывает папку с его данными, внутри реальной папки открывает её
+    void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _folder ?? _popup.Dir;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { }
+        CloseSafe();
+    }
+
+    // ---------- иконки в фоне ----------
+
+    // Для элементов без иконки повторяем попытки (до 8 секунд, пока попап открыт)
+    void EnsureIcons()
+    {
+        var missing = _popup.Items.Where(i => !File.Exists(i.IconPath)).ToList();
+        if (missing.Count == 0) return;
+        Store.EnsureIconsBackground(_popup, missing, 8, it => Dispatcher.InvokeAsync(() =>
+        {
+            if (_closed) return;
+            if (_imgById.TryGetValue(it.Id, out var img)) img.Source = IconBuilder.LoadPng(it.IconPath);
+            RefreshShortcutIcon();
+        }));
+    }
+
+    // Иконка ярлыка на рабочем столе пересобирается, если состав попапа или иконки изменились
     void RefreshShortcutIcon()
     {
-        var root = _root;
-        var t = new Thread(() => { try { ShortcutHelper.Refresh(root); } catch { } });
+        var p = _popup;
+        var t = new Thread(() => { try { ShortcutHelper.Refresh(p); } catch { } });
         t.SetApartmentState(ApartmentState.STA);
         t.IsBackground = true;
         t.Start();
     }
 
+    // ---------- клавиши и колесо ----------
+
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { if (_back.Count > 0) GoBack(); else Close(); }
+        if (e.Key == Key.Escape) { if (_back.Count > 0) GoBack(); else CloseSafe(); }
         else if (e.Key == Key.Right) ShowPage(_page + 1);
         else if (e.Key == Key.Left) ShowPage(_page - 1);
     }

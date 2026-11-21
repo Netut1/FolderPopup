@@ -1,4 +1,6 @@
-﻿using System.IO;
+using System;
+using System.IO;
+using System.Linq;
 using System.Windows;
 namespace FolderPopup;
 
@@ -7,53 +9,55 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Theme.Apply();   // подключаем светлую или тёмную палитру
+        var a = e.Args;
 
-        if (e.Args.Length == 1 && e.Args[0] == "--cleanup")
+        // Деинсталляция: убираем ярлыки попапов с рабочего стола и все данные
+        if (a.Length == 1 && a[0] == "--cleanup")
         {
-            foreach (var f in Config.Load()) ShortcutHelper.Delete(f);
-            ShortcutHelper.Notify();
+            ShortcutHelper.DeleteAllOurs();
             try { Directory.Delete(Config.Dir, true); } catch { }
             Shutdown();
             return;
         }
 
-        if (e.Args.Length >= 2 && e.Args[0] == "--open")
+        // После установки или обновления: привязываем ярлыки к этой программе (в том числе от версии 1.x)
+        if (a.Length == 1 && a[0] == "--repair")
         {
-            var folder = e.Args[1];
-            var dropped = e.Args.Skip(2).ToList();   // файлы, брошенные на ярлык
-            if (dropped.Count > 0) { AddToFolder(folder, dropped); Shutdown(); return; }
-            new PopupWindow(folder).Show();
+            Importer.RepairAll();
+            Shutdown();
+            return;
+        }
+
+        // Служебные режимы для меню попапа (свойства, архив)
+        if (a.Length == 2 && a[0] == "--props") { Tools.ShowProperties(a[1]); Shutdown(); return; }
+        if (a.Length == 2 && a[0] == "--zip") { Tools.Zip(a[1]); Shutdown(); return; }
+
+        // Ярлык попапа: FolderPopup.exe --open <id> [перетащенные файлы...]
+        if (a.Length >= 2 && a[0] == "--open")
+        {
+            var p = Store.Load(a[1]);
+            if (p == null && Directory.Exists(a[1]))
+                p = Importer.ImportOne(a[1]);   // ярлык старой версии (--open "путь к папке"): обновляем «на лету»
+            if (p == null)
+            {
+                MessageBox.Show("Попап не найден. Откройте Folder Popup и нажмите «Создать / обновить ярлыки».", "Folder Popup");
+                Shutdown();
+                return;
+            }
+
+            var dropped = a.Skip(2).ToList();
+            if (dropped.Count > 0)   // файлы перетащили на ярлык попапа
+            {
+                foreach (var d in dropped)
+                    if (Store.AddItem(p, d) != null) Store.RemoveDroppedOriginal(d);
+                ShortcutHelper.Create(p);
+                Shutdown();
+                return;
+            }
+
+            new PopupWindow(p).Show();
         }
         else new MainWindow().Show();
-    }
-
-    static void AddToFolder(string folder, List<string> paths)
-    {
-        foreach (var p in paths)
-        {
-            var name = Path.GetFileName(p);
-            if (string.Equals(name, Path.GetFileName(folder) + ".lnk", StringComparison.OrdinalIgnoreCase))
-                continue;   // ярлык самой папки не двигаем
-
-            var dest = Path.Combine(folder, name);
-            int i = 2;
-            while (File.Exists(dest) || Directory.Exists(dest))
-                dest = Path.Combine(folder,
-                    Path.GetFileNameWithoutExtension(name) + $" ({i++})" + Path.GetExtension(name));
-
-            try
-            {
-                if (Directory.Exists(p)) Directory.Move(p, dest);
-                else File.Move(p, dest);
-            }
-            catch (UnauthorizedAccessException) when (File.Exists(p))
-            {
-                File.Copy(p, dest);   // «общий» рабочий стол: переносить нельзя, копируем
-            }
-            catch { }
-        }
-
-        ShortcutHelper.Create(folder, IconBuilder.Build(folder));
-        ShortcutHelper.Notify();
     }
 }

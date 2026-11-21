@@ -1,6 +1,6 @@
-; ===== Настройки =====
+; ===== Настройки (подставь свои) =====
 #define AppName "Folder Popup"
-#define AppVer  "1.0.5"
+#define AppVer  "1.1.0"
 #define AppExe  "FolderPopup.exe"
 ; Ссылка на публичный репозиторий без слеша в конце, например https://github.com/ник/репозиторий
 #define Repo    "https://github.com/Netut1/FolderPopup"
@@ -9,25 +9,12 @@
   #error Укажи в Repo ссылку на свой GitHub-репозиторий
 #endif
 
-; Разрядность: по умолчанию x64. Для x86 передай /DArch=x86
-#ifndef Arch
-  #define Arch "x64"
+; SHA-256 скачиваемых exe (необязательно, пусто = без проверки): /DSha256x64=... /DSha256x86=...
+#ifndef Sha256x64
+  #define Sha256x64 ""
 #endif
-
-; SHA-256 скачиваемого exe (необязательно). Пусто = без проверки. Передавай так: /DSha256=...
-#ifndef Sha256
-  #define Sha256 ""
-#endif
-
-; Откуда качается exe: релиз v<версия>, файл FolderPopup_x64.exe / FolderPopup_x86.exe
-#define ExeUrl Repo + "/releases/download/v" + AppVer + "/FolderPopup_" + Arch + ".exe"
-
-#if Arch == "x64"
-  #define RegRoot   "HKLM64"
-  #define DotNetDir "{commonpf64}\dotnet"
-#else
-  #define RegRoot   "HKLM32"
-  #define DotNetDir "{commonpf32}\dotnet"
+#ifndef Sha256x86
+  #define Sha256x86 ""
 #endif
 
 [Setup]
@@ -41,37 +28,40 @@ DisableProgramGroupPage=yes
 ShowLanguageDialog=yes
 UsePreviousLanguage=yes
 PrivilegesRequired=lowest
+; Windows 10 1607 или новее (требование .NET 10); на более старых системах установщик не запустится
 MinVersion=10.0.14393
+; Один установщик на все системы: на 64-разрядной Windows ставится x64, на 32-разрядной x86
+ArchitecturesInstallIn64BitMode=x64compatible
+RestartApplications=no
 OutputDir=Output
-OutputBaseFilename=FolderPopup-Setup-{#AppVer}-{#Arch}
+OutputBaseFilename=FolderPopup-Setup-{#AppVer}
 Compression=lzma2
 SolidCompression=yes
-SetupIconFile=C:\Users\rdani\source\repos\FolderPopup\FolderPopup\app.ico
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#AppExe}
-#if Arch == "x64"
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
-#endif
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-english.DotNetMissing=.NET 10 Desktop Runtime ({#Arch}) is required to run {#AppName}, but it was not found.%n%nOpen the download page? After installing .NET, click Next again.
-russian.DotNetMissing=Для работы {#AppName} нужен .NET 10 Desktop Runtime ({#Arch}), но он не найден.%n%nОткрыть страницу загрузки? После установки .NET нажмите «Далее» ещё раз.
+english.DotNetMissing=.NET 10 Desktop Runtime (%1) is required to run {#AppName}, but it was not found.%n%nOpen the download page? After installing .NET, click Next again.
+russian.DotNetMissing=Для работы {#AppName} нужен .NET 10 Desktop Runtime (%1), но он не найден.%n%nОткрыть страницу загрузки? После установки .NET нажмите «Далее» ещё раз.
 english.DownloadFailed=Could not download {#AppName} from GitHub. Check your internet connection and try again.
 russian.DownloadFailed=Не удалось скачать {#AppName} с GitHub. Проверьте подключение к интернету и повторите попытку.
+english.BuildInfo=Version to install: %1
+russian.BuildInfo=Будет установлена версия: %1
 
 [Files]
-; Файл скачивается на странице подготовки и копируется из временной папки
+; Нужный exe (x64 или x86) скачивается на странице подготовки и копируется из временной папки
 Source: "{tmp}\{#AppExe}"; DestDir: "{app}"; Flags: external ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Run]
+; Старые ярлыки (в том числе от версии 1.x) привязываем к установленной программе
+Filename: "{app}\{#AppExe}"; Parameters: "--repair"; Flags: runhidden
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
@@ -81,17 +71,39 @@ Filename: "{app}\{#AppExe}"; Parameters: "--cleanup"; RunOnceId: "FolderPopupCle
 var
   DownloadPage: TDownloadWizardPage;
 
+// Разрядность устанавливаемой версии: x64 на 64-разрядной Windows (и ARM64 с эмуляцией x64), иначе x86
+function Arch: String;
+begin
+  if IsX64Compatible then Result := 'x64' else Result := 'x86';
+end;
+
+function ExeUrl: String;
+begin
+  Result := '{#Repo}/releases/download/v{#AppVer}/FolderPopup_' + Arch + '.exe';
+end;
+
+function ExeSha: String;
+begin
+  if IsX64Compatible then Result := '{#Sha256x64}' else Result := '{#Sha256x86}';
+end;
+
 // Установлен ли .NET 10 Desktop Runtime нужной разрядности
 function IsDotNet10Installed: Boolean;
 var
   Names: TArrayOfString;
   I: Integer;
   FindRec: TFindRec;
+  Dir: String;
+  Found: Boolean;
 begin
   Result := False;
 
   // Способ 1: реестр
-  if RegGetValueNames({#RegRoot}, 'SOFTWARE\dotnet\Setup\InstalledVersions\{#Arch}\sharedfx\Microsoft.WindowsDesktop.App', Names) then
+  if IsX64Compatible then
+    Found := RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names)
+  else
+    Found := RegGetValueNames(HKLM32, 'SOFTWARE\dotnet\Setup\InstalledVersions\x86\sharedfx\Microsoft.WindowsDesktop.App', Names);
+  if Found then
     for I := 0 to GetArrayLength(Names) - 1 do
       if Copy(Names[I], 1, 3) = '10.' then
       begin
@@ -100,7 +112,8 @@ begin
       end;
 
   // Способ 2: стандартная папка рантайма
-  if FindFirst(ExpandConstant('{#DotNetDir}\shared\Microsoft.WindowsDesktop.App\10.*'), FindRec) then
+  if IsX64Compatible then Dir := ExpandConstant('{commonpf64}\dotnet') else Dir := ExpandConstant('{commonpf32}\dotnet');
+  if FindFirst(Dir + '\shared\Microsoft.WindowsDesktop.App\10.*', FindRec) then
   begin
     FindClose(FindRec);
     Result := True;
@@ -114,7 +127,7 @@ var
 begin
   Result := IsDotNet10Installed;
   if not Result then
-    if MsgBox(CustomMessage('DotNetMissing'), mbConfirmation, MB_YESNO) = IDYES then
+    if MsgBox(FmtMessage(CustomMessage('DotNetMissing'), [Arch]), mbConfirmation, MB_YESNO) = IDYES then
       ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0/runtime/desktop', '', '', SW_SHOWNORMAL, ewNoWait, ErrCode);
 end;
 
@@ -122,9 +135,16 @@ function OnDownloadProgress(const Url, FileName: String; const Progress, Progres
 begin
   Result := True;   // продолжать загрузку
 end;
+
 procedure InitializeWizard;
 begin
   DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), @OnDownloadProgress);
+end;
+
+// На странице «Всё готово к установке» показываем, какая версия будет установлена
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo + NewLine + NewLine + FmtMessage(CustomMessage('BuildInfo'), [Arch]);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -141,7 +161,7 @@ begin
   if CurPageID = wpReady then
   begin
     DownloadPage.Clear;
-    DownloadPage.Add('{#ExeUrl}', '{#AppExe}', '{#Sha256}');
+    DownloadPage.Add(ExeUrl, '{#AppExe}', ExeSha);
     DownloadPage.Show;
     try
       try
