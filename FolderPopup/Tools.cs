@@ -1,12 +1,15 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Collections.Generic;
 using System.IO.Compression;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.Win32;
 namespace FolderPopup;
 
-// Служебные режимы, которые работают в отдельном процессе: свойства файла и архивирование
+// Служебные режимы, которые работают в отдельном процессе: свойства файла, архивирование, закрепление на панели задач
 public static class Tools
 {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -45,9 +48,25 @@ public static class Tools
         return found;
     }
 
-    // Архив рядом с оригиналом (как «Сжать в ZIP-файл» в Проводнике); если нельзя, то на рабочий стол
-    public static void Zip(string path)
+    // ---------- архивы ----------
+
+    public static void Zip(string path) => Pack(path, ".zip", CreateZip);
+
+    public static void Rar(string path)
     {
+        var rar = FindRar();
+        if (rar == null)
+        {
+            System.Windows.MessageBox.Show(L.T("WinRAR не найден. Установите WinRAR, чтобы создавать RAR-архивы."), "Folder Popup");
+            return;
+        }
+        Pack(path, ".rar", (p, isDir, arc) => CreateRar(rar, p, isDir, arc));
+    }
+
+    // Архив рядом с оригиналом (как «Сжать» в Проводнике); если нельзя, то на рабочий стол
+    static void Pack(string path, string ext, Action<string, bool, string> create)
+    {
+        string arc = "";
         try
         {
             path = path.TrimEnd('\\');
@@ -58,31 +77,33 @@ public static class Tools
             var baseName = isDir ? Path.GetFileName(path) : Path.GetFileNameWithoutExtension(path);
             var parent = Path.GetDirectoryName(path) ?? desktop;
 
-            var zip = Unique(parent, baseName);
-            try { Create(path, isDir, zip); }
-            catch (UnauthorizedAccessException)
+            arc = Unique(parent, baseName, ext);
+            try { create(path, isDir, arc); if (!File.Exists(arc)) throw new IOException("no archive"); }
+            catch when (!string.Equals(parent, desktop, StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(zip); } catch { }
-                zip = Unique(desktop, baseName);
-                Create(path, isDir, zip);
+                try { File.Delete(arc); } catch { }
+                arc = Unique(desktop, baseName, ext);
+                create(path, isDir, arc);
+                if (!File.Exists(arc)) throw new IOException("no archive");
             }
-            Process.Start("explorer.exe", $"/select,\"{zip}\"");
+            Process.Start("explorer.exe", $"/select,\"{arc}\"");
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show("Не удалось создать архив:\n" + ex.Message, "Folder Popup");
+            try { if (arc.Length > 0 && File.Exists(arc) && new FileInfo(arc).Length == 0) File.Delete(arc); } catch { }
+            System.Windows.MessageBox.Show(L.T("Не удалось создать архив:") + "\n" + ex.Message, "Folder Popup");
         }
     }
 
-    static string Unique(string dir, string name)
+    static string Unique(string dir, string name, string ext)
     {
-        var p = Path.Combine(dir, name + ".zip");
+        var p = Path.Combine(dir, name + ext);
         int n = 2;
-        while (File.Exists(p)) p = Path.Combine(dir, $"{name} ({n++}).zip");
+        while (File.Exists(p)) p = Path.Combine(dir, $"{name} ({n++}){ext}");
         return p;
     }
 
-    static void Create(string path, bool isDir, string zip)
+    static void CreateZip(string path, bool isDir, string zip)
     {
         if (isDir)
             ZipFile.CreateFromDirectory(path, zip, CompressionLevel.Optimal, includeBaseDirectory: true);
@@ -91,5 +112,81 @@ public static class Tools
             using var z = ZipFile.Open(zip, ZipArchiveMode.Create);
             z.CreateEntryFromFile(path, Path.GetFileName(path), CompressionLevel.Optimal);
         }
+    }
+
+    // Создать RAR можно только программой WinRAR (формат закрытый), поэтому ищем её на компьютере
+    static string? _rar;
+    static bool _rarSearched;
+    public static string? FindRar()
+    {
+        if (_rarSearched) return _rar;
+        _rarSearched = true;
+        var dirs = new List<string>();
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                                     Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+            if (root.Length > 0) dirs.Add(Path.Combine(root, "WinRAR"));
+        try
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using var hk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                using var k = hk.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WinRAR.exe");
+                if (k?.GetValue("Path") is string d && d.Length > 0) dirs.Add(d);
+                else if (k?.GetValue(null) is string f && f.Length > 0) dirs.Add(Path.GetDirectoryName(f) ?? "");
+            }
+        }
+        catch { }
+
+        foreach (var d in dirs.Where(x => x.Length > 0))
+            foreach (var exe in new[] { "Rar.exe", "WinRAR.exe" })   // консольная Rar.exe лучше: без окон
+            {
+                var p = Path.Combine(d, exe);
+                if (File.Exists(p)) return _rar = p;
+            }
+        return _rar = null;
+    }
+
+    static void CreateRar(string rar, string path, bool isDir, string archive)
+    {
+        var console = Path.GetFileName(rar).Equals("Rar.exe", StringComparison.OrdinalIgnoreCase);
+        // a = добавить в архив, -ep1 = хранить имена относительно родительской папки, -r = с подпапками
+        var args = $"a -ep1 {(isDir ? "-r " : "")}{(console ? "-idq" : "-ibck")} \"{archive}\" \"{path}\"";
+        var psi = new ProcessStartInfo(rar, args) { UseShellExecute = false, CreateNoWindow = true };
+        using var pr = Process.Start(psi) ?? throw new IOException("WinRAR");
+        pr.WaitForExit();
+        if (pr.ExitCode != 0) throw new IOException(L.F("WinRAR завершился с ошибкой (код {0}).", pr.ExitCode));
+    }
+
+    // ---------- панель задач ----------
+
+    // Закрепление на панели задач. В Windows 10/11 для этого нет официального способа, поэтому делается
+    // «обходным путём» (временный обработчик команды). Если не получилось, ничего страшного: можно закрепить вручную
+    public static void PinToTaskbar()
+    {
+        const string keyPath = @"Software\Classes\*\shell\FolderPopupPinTemp";
+        try
+        {
+            var handler = Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CommandStore\shell\Windows.taskbarpin",
+                "ExplorerCommandHandler", null) as string;
+            if (string.IsNullOrEmpty(handler)) return;
+
+            var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Folder Popup.lnk");
+            var target = File.Exists(lnk) ? lnk : Environment.ProcessPath;
+            if (target == null || !File.Exists(target)) return;
+
+            using (var k = Registry.CurrentUser.CreateSubKey(keyPath))
+                k.SetValue("ExplorerCommandHandler", handler);
+            try
+            {
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+                var folder = shell.NameSpace(Path.GetDirectoryName(target));
+                var item = folder.ParseName(Path.GetFileName(target));
+                item.InvokeVerb("FolderPopupPinTemp");
+                Thread.Sleep(1500);
+            }
+            finally { try { Registry.CurrentUser.DeleteSubKeyTree(keyPath, false); } catch { } }
+        }
+        catch { }
     }
 }

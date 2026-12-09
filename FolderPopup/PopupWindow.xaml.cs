@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 namespace FolderPopup;
 
@@ -39,7 +40,17 @@ public partial class PopupWindow : Window
     readonly Dictionary<string, Image> _imgById = new();
     int _page;
     volatile int _loadId;                    // отменяет устаревшую загрузку иконок
-    bool _busy, _closed;
+    bool _busy, _closed, _pinned;
+
+    // перетаскивание
+    const string DragFormat = "FolderPopup.Entry";
+    Entry? _pressed, _dragEntry;
+    Point _dragStart;
+    Action? _afterDrag;                      // что сделать, когда перетаскивание закончится
+    Border? _hintCell;
+    DispatcherTimer? _flipTimer;
+    int _flipDir;
+    enum DropMode { None, Before, After, Into }
 
     readonly bool _light = Theme.IsLight;
     readonly Color _fgColor;
@@ -52,11 +63,14 @@ public partial class PopupWindow : Window
         Left = Top = -10000;                 // пока не посчитали позицию, окно за экраном
         Cells.Columns = Cols; Cells.Rows = Rows;
 
-        _fgColor = _light ? Color.FromRgb(0x1A, 0x1A, 0x1A) : Colors.White;
+        _fgColor = Theme.TextColorValue;   // цвет текста из выбранной темы
         _fg = new SolidColorBrush(_fgColor);
-        FolderTitle.Foreground = BackBtn.Foreground = OpenBtn.Foreground = _fg;
+        FolderTitle.Foreground = BackBtn.Foreground = OpenBtn.Foreground = PinBtn.Foreground = _fg;
+        BackBtn.ToolTip = L.T("Назад");
+        OpenBtn.ToolTip = L.T("Открыть в Проводнике");
+        PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
 
-        Deactivated += (_, _) => { if (!_busy) CloseSafe(); };
+        Deactivated += (_, _) => { if (!_busy && !_pinned) CloseSafe(); };
         Closed += (_, _) => _closed = true;
         SourceInitialized += OnSourceInit;
         Loaded += OnLoaded;
@@ -210,12 +224,28 @@ public partial class PopupWindow : Window
             Width = 92, Height = 100, CornerRadius = new CornerRadius(12),
             Background = Brushes.Transparent, Child = panel, Cursor = Cursors.Hand,
             Opacity = missing ? 0.45 : 1,
-            ToolTip = missing ? "Не найдено" : null,
-            ContextMenu = BuildMenu(en)
+            ToolTip = missing ? L.T("Не найдено") : null,
+            ContextMenu = BuildMenu(en),
+            AllowDrop = true
         };
-        cell.MouseEnter += (_, _) => cell.Background = hover;
-        cell.MouseLeave += (_, _) => cell.Background = Brushes.Transparent;
-        cell.MouseLeftButtonUp += (_, _) => OnClick(en);
+        cell.MouseEnter += (_, _) => { if (_hintCell != cell) cell.Background = hover; };
+        cell.MouseLeave += (_, _) => { if (_hintCell != cell) cell.Background = Brushes.Transparent; };
+
+        // Клик открывает элемент; если мышь сдвинули с нажатой кнопкой, начинается перетаскивание
+        cell.MouseLeftButtonDown += (_, e) => { _pressed = en; _dragStart = e.GetPosition(this); };
+        cell.MouseMove += (_, e) =>
+        {
+            if (_pressed != en || e.LeftButton != MouseButtonState.Pressed) return;
+            var pos = e.GetPosition(this);
+            if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            _pressed = null;
+            StartDrag(cell, en);
+        };
+        cell.MouseLeftButtonUp += (_, _) => { if (_pressed == en) { _pressed = null; OnClick(en); } };
+        cell.DragOver += (_, e) => Cell_DragOver(cell, en, e);
+        cell.DragLeave += (_, _) => { if (_hintCell == cell) ClearHint(); };
+        cell.Drop += (_, e) => Cell_Drop(cell, en, e);
         return cell;
     }
 
@@ -229,13 +259,13 @@ public partial class PopupWindow : Window
             if (!it.Exists() || (it.Kind == "startapp" && !StartApps.Exists(it.Target))) { HandleMissing(it); return; }
             if (it.Kind == "folder") { _back.Push(_folder); ShowLocation(it.Target); return; }   // попап в попапе
             try { Store.Launch(it); CloseSafe(); }
-            catch (Exception ex) { Info($"Не удалось открыть «{it.Name}»:\n{ex.Message}"); }
+            catch (Exception ex) { Info(L.F("Не удалось открыть «{0}»:\n{1}", it.Name, ex.Message)); }
             return;
         }
 
         if (en.IsDir) { _back.Push(_folder); ShowLocation(en.FullPath); return; }
         try { Process.Start(new ProcessStartInfo(en.FullPath) { UseShellExecute = true }); CloseSafe(); }
-        catch (Exception ex) { Info($"Не удалось открыть «{en.Name}»:\n{ex.Message}"); }
+        catch (Exception ex) { Info(L.F("Не удалось открыть «{0}»:\n{1}", en.Name, ex.Message)); }
     }
 
 
@@ -249,14 +279,34 @@ public partial class PopupWindow : Window
             try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
             CloseSafe();
         }
-        else Info("Не найдено:\n" + path);
+        else Info(L.T("Не найдено:") + "\n" + path);
     }
 
     void RemoveItem(PopupItem it)
     {
-        Store.RemoveItem(_popup, it);
-        ShowLocation(_folder);
+        SyncFromDisk();   // главное окно или другой попап могли изменить список
+        var cur = _popup.Items.FirstOrDefault(i => i.Id == it.Id);
+        if (cur != null) Store.RemoveItem(_popup, cur);
+        RefreshView();
         RefreshShortcutIcon();
+    }
+
+    // Перечитывает список элементов с диска перед изменением, чтобы не затереть чужие правки
+    void SyncFromDisk()
+    {
+        var fresh = Store.Load(_popup.Id);
+        if (fresh == null) return;
+        _popup.Name = fresh.Name;
+        _popup.Items = fresh.Items;
+        foreach (var i in _popup.Items) i.Owner = _popup;
+    }
+
+    // Перерисовывает текущее место, оставаясь на той же странице
+    void RefreshView()
+    {
+        int pg = _page;
+        ShowLocation(_folder);
+        ShowPage(pg, force: true);
     }
 
     // Элемент не найден: приложение предлагаем убрать, остальное можно перенести или убрать
@@ -267,14 +317,14 @@ public partial class PopupWindow : Window
         {
             if (it.Kind == "app" || it.Kind == "startapp")
             {
-                var r = MessageBox.Show(this, $"Приложение «{it.Name}» не найдено.\n\nУбрать его из попапа?",
+                var r = MessageBox.Show(this, L.F("Приложение «{0}» не найдено.\n\nУбрать его из попапа?", it.Name),
                     "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (r == MessageBoxResult.Yes) RemoveItem(it);
             }
             else
             {
                 var r = MessageBox.Show(this,
-                    $"«{it.Name}» не найден (возможно, его переместили).\n\nДа: указать новое расположение\nНет: убрать из попапа\nОтмена: ничего не делать",
+                    L.F("«{0}» не найден (возможно, его переместили).\n\nДа: указать новое расположение\nНет: убрать из попапа\nОтмена: ничего не делать", it.Name),
                     "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 if (r == MessageBoxResult.Yes) Relocate(it);
                 else if (r == MessageBoxResult.No) RemoveItem(it);
@@ -288,12 +338,12 @@ public partial class PopupWindow : Window
         string? path = null;
         if (it.Kind == "folder")
         {
-            var d = new OpenFolderDialog { Title = $"Новое расположение «{it.Name}»" };
+            var d = new OpenFolderDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
             if (d.ShowDialog(this) == true) path = d.FolderName;
         }
         else
         {
-            var d = new OpenFileDialog { Title = $"Новое расположение «{it.Name}»" };
+            var d = new OpenFileDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
             if (d.ShowDialog(this) == true) path = d.FileName;
         }
         if (path == null) return;
@@ -314,6 +364,13 @@ public partial class PopupWindow : Window
     }
 
     void Back_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    // Кнопка «закрепить»: окно не закрывается при потере фокуса, и в него можно перетащить файлы с рабочего стола
+    void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        _pinned = !_pinned;
+        PinBtn.Opacity = _pinned ? 1 : 0.45;
+    }
 
     // Кнопка «↗»: в корне попапа показывает папку с его данными, внутри реальной папки открывает её
     void Open_Click(object sender, RoutedEventArgs e)

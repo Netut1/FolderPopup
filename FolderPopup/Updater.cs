@@ -68,23 +68,23 @@ public static class Updater
     {
         if (Repo == "USER/REPO")
         {
-            if (!silent) MessageBox.Show(owner, "В файле Updater.cs не указан репозиторий GitHub (константа Repo).", "Folder Popup");
+            if (!silent) MessageBox.Show(owner, L.T("В файле Updater.cs не указан репозиторий GitHub (константа Repo)."), "Folder Popup");
             return false;
         }
 
         var rel = await GetLatestAsync();
         if (rel == null)
         {
-            if (!silent) MessageBox.Show(owner, "Не удалось проверить обновления. Проверьте подключение к интернету.", "Folder Popup");
+            if (!silent) MessageBox.Show(owner, L.T("Не удалось проверить обновления. Проверьте подключение к интернету."), "Folder Popup");
             return false;
         }
         if (rel.Version <= Current)
         {
-            if (!silent) MessageBox.Show(owner, $"У вас последняя версия ({Current}).", "Folder Popup");
+            if (!silent) MessageBox.Show(owner, L.F("У вас последняя версия ({0}).", Current), "Folder Popup");
             return false;
         }
 
-        var r = MessageBox.Show(owner, $"Доступна версия {rel.Version} (у вас {Current}).\nСкачать и установить сейчас?",
+        var r = MessageBox.Show(owner, L.F("Доступна версия {0} (у вас {1}).\nСкачать и установить сейчас?", rel.Version, Current),
             "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (r != MessageBoxResult.Yes) return false;
 
@@ -109,7 +109,7 @@ public static class Updater
         }
         catch
         {
-            MessageBox.Show(owner, "Не удалось скачать установщик. Откроется страница релиза.", "Folder Popup");
+            MessageBox.Show(owner, L.T("Не удалось скачать установщик. Откроется страница релиза."), "Folder Popup");
             try { Process.Start(new ProcessStartInfo(rel.PageUrl) { UseShellExecute = true }); } catch { }
             return false;
         }

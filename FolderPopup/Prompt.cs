@@ -10,30 +10,19 @@ public static class Prompt
         var tb = new TextBox
         {
             Text = initial,
-            MinWidth = 300,
-            Padding = new Thickness(4),
-            Margin = new Thickness(0, 0, 0, 12)
+            MinWidth = 320,
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(0, 0, 0, 16)
         };
-        var ok = new Button
-        {
-            Content = "OK",
-            IsDefault = true,
-            MinWidth = 80,
-            Padding = new Thickness(8, 4, 8, 4),
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var cancel = new Button
-        {
-            Content = "Отмена",
-            IsCancel = true,
-            MinWidth = 80,
-            Padding = new Thickness(8, 4, 8, 4)
-        };
+
+        // Кнопки как везде в программе: стиль «таблетка» из Styles.xaml с обычными отступами (16,8)
+        var ok = new Button { Content = L.T("OK"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true, MinWidth = 96 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
 
-        var panel = new StackPanel { Margin = new Thickness(16) };
+        var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(tb);
         panel.Children.Add(buttons);
 
@@ -44,6 +33,8 @@ public static class Prompt
             Owner = owner,
             SizeToContent = SizeToContent.WidthAndHeight,
             ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Topmost = owner.Topmost,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         ok.Click += (_, _) => w.DialogResult = true;

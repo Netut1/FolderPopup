@@ -22,13 +22,35 @@ public class PopupItem
     public string Source { get; set; } = "";     // откуда добавлено
 
     [JsonIgnore] public PopupDef? Owner { get; set; }
-    [JsonIgnore] public bool Expanded { get; set; }
+    [JsonIgnore] public bool Selected { get; set; }
+
+    // Для папок: содержимое реальной папки в дереве (читается при раскрытии строки)
+    bool _expanded;
+    FsNode? _root;
+    [JsonIgnore] public bool Expanded
+    {
+        get => _expanded;
+        set { _expanded = value; if (value) _root?.Load(); }
+    }
+    [JsonIgnore] public System.Collections.ObjectModel.ObservableCollection<FsNode>? Children
+    {
+        get
+        {
+            if (Kind != "folder") return null;
+            if (_root == null)
+            {
+                _root = new FsNode(Target, true);
+                if (_expanded) _root.Load();
+            }
+            return _root.Children;
+        }
+    }
     [JsonIgnore] public string IconPath => Owner == null ? "" : Path.Combine(Owner.IconsDir, Id + ".png");
     [JsonIgnore] public string RunPath => Kind == "link" && Owner != null ? Path.Combine(Owner.LinksDir, Target) : Target;
-    [JsonIgnore] public ImageSource? Icon => IconBuilder.LoadPng(IconPath);
+    [JsonIgnore] public ImageSource? Icon => IconBuilder.LoadPngSmall(IconPath, 40);   // для списка хватает маленькой копии, она кэшируется
     [JsonIgnore] public string KindText => Kind switch
     {
-        "folder" => "папка", "app" => "программа", "startapp" => "приложение", "link" => "ярлык", _ => "файл"
+        "folder" => L.T("папка"), "app" => L.T("программа"), "startapp" => L.T("приложение"), "link" => L.T("ярлык"), _ => L.T("файл")
     };
 
     public bool Exists() => Kind == "startapp" || (Kind == "folder" ? Directory.Exists(Target) : File.Exists(RunPath));
@@ -43,10 +65,13 @@ public class PopupDef
     public List<PopupItem> Items { get; set; } = new();
 
     [JsonIgnore] public bool Expanded { get; set; }
+    [JsonIgnore] public bool Selected { get; set; }
     [JsonIgnore] public string Dir => Path.Combine(Store.Root, Id);
     [JsonIgnore] public string IconsDir => Path.Combine(Dir, "icons");
     [JsonIgnore] public string LinksDir => Path.Combine(Dir, "links");
-    [JsonIgnore] public string SizeText => Store.SizeText(this);
+    [JsonIgnore] public string IdText => L.T("ID") + ": " + Id;   // короткая подпись вместо пути к данным
+    string? _size;
+    [JsonIgnore] public string SizeText => _size ??= Store.SizeText(this);   // считается один раз на загрузку
 }
 
 public static class Store
@@ -76,6 +101,7 @@ public static class Store
             if (p == null) return null;
             p.Id = id;
             foreach (var i in p.Items) i.Owner = p;
+            MigrateIcons(p);
             return p;
         }
         catch { return null; }
@@ -124,14 +150,17 @@ public static class Store
         long n = 0;
         try { n = new DirectoryInfo(p.Dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); }
         catch { }
-        return n < 1024 * 1024 ? $"{Math.Max(1, n / 1024)} КБ" : $"{n / 1024.0 / 1024.0:F1} МБ";
+        return n < 1024 * 1024 ? $"{Math.Max(1, n / 1024)} {L.T("КБ")}" : $"{n / 1024.0 / 1024.0:F1} {L.T("МБ")}";
     }
 
     // ---------- элементы ----------
 
     // Добавляет путь в попап. Возвращает элемент (новый или уже существующий) или null
+    public static string LastError = "";   // почему последний AddItem вернул null (для сообщения пользователю)
+
     public static PopupItem? AddItem(PopupDef p, string path)
     {
+        LastError = "";
         try
         {
             var it = new PopupItem { Owner = p, Source = path };
@@ -154,13 +183,19 @@ public static class Store
                     var s = ShortcutHelper.Shell().CreateShortcut(path);
                     string target = s.TargetPath;
                     if (string.Equals(target, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
-                        return null;   // это ярлык одного из наших попапов
+                    {
+                        LastError = L.T("это ярлык самого попапа");
+                        return null;
+                    }
                     if (target.Length > 0 && File.Exists(target))
                     {
                         it.Kind = "app";
                         it.Target = target;
                         it.Args = s.Arguments;
                         it.WorkDir = s.WorkingDirectory;
+                        string il = s.IconLocation ?? "";
+                        if (il.Trim().Length == 0 || il.TrimStart().StartsWith(","))
+                            iconSource = target;   // своей иконки у ярлыка нет: берём иконку программы (без стрелки ярлыка)
                     }
                     else if (target.Length > 0 && Directory.Exists(target))
                     {
@@ -182,7 +217,11 @@ public static class Store
                     it.Target = path;
                 }
             }
-            else return null;
+            else
+            {
+                LastError = L.T("файл не найден");
+                return null;
+            }
 
             if (it.Kind != "link")
             {
@@ -196,7 +235,7 @@ public static class Store
             Save(p);
             return it;
         }
-        catch { return null; }
+        catch (Exception ex) { LastError = ex.Message; return null; }
     }
 
     static void CopyLink(PopupDef p, PopupItem it, string path)
@@ -216,35 +255,53 @@ public static class Store
         Save(p);
     }
 
-    // После перетаскивания с рабочего стола удаляем только ярлыки; реальные файлы и папки не трогаем
-    public static void RemoveDroppedOriginal(string path)
-    {
-        try
-        {
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext == ".lnk" || ext == ".url") File.Delete(path);
-        }
-        catch { }
-    }
-
     // ---------- иконки ----------
+
+    const string IconsRev = "3";   // версия обработки иконок: 3 = маленькие иконки растягиваются до общего размера
 
     public static bool SaveIcon(PopupDef p, PopupItem it, string? source = null)
     {
         var src = source ?? (it.Kind == "startapp" ? StartApps.Parsing(it.Target) : it.Kind == "link" ? it.RunPath : it.Target);
-        var bmp = IconBuilder.GetShellIcon(src, 128, 3);
+        var bmp = IconBuilder.GetShellIcon(src, 128, 3);   // уже приведена к общему размеру (IconNormalizer)
         if (bmp == null) return false;
         try
         {
             Directory.CreateDirectory(p.IconsDir);
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(bmp));
-            var tmp = it.IconPath + ".tmp";
-            using (var fs = File.Create(tmp)) enc.Save(fs);
-            File.Move(tmp, it.IconPath, true);
+            WritePng(bmp, it.IconPath);
+            var marker = Path.Combine(p.IconsDir, ".rev");
+            if (!File.Exists(marker)) File.WriteAllText(marker, IconsRev);
             return true;
         }
         catch { return false; }
+    }
+
+    static void WritePng(System.Windows.Media.Imaging.BitmapSource bmp, string path)
+    {
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        var tmp = path + ".tmp";
+        using (var fs = File.Create(tmp)) enc.Save(fs);
+        File.Move(tmp, path, true);
+    }
+
+    // Один раз приводит уже сохранённые иконки попапа к общему размеру (маленькие иконки от разработчиков)
+    static void MigrateIcons(PopupDef p)
+    {
+        try
+        {
+            if (!Directory.Exists(p.IconsDir)) return;
+            var marker = Path.Combine(p.IconsDir, ".rev");
+            if (File.Exists(marker) && File.ReadAllText(marker).Trim() == IconsRev) return;
+            foreach (var f in Directory.EnumerateFiles(p.IconsDir, "*.png"))
+            {
+                var bmp = IconBuilder.LoadPng(f);
+                if (bmp == null) continue;
+                var norm = IconNormalizer.Normalize(bmp, 128);
+                if (!ReferenceEquals(norm, bmp)) WritePng(norm, f);
+            }
+            File.WriteAllText(marker, IconsRev);
+        }
+        catch { }
     }
 
     public static bool EnsureIcon(PopupDef p, PopupItem it) => File.Exists(it.IconPath) || SaveIcon(p, it);

@@ -57,7 +57,7 @@ public static class IconBuilder
                         var bs = Imaging.CreateBitmapSourceFromHBitmap(
                             hbm, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                         bs.Freeze();
-                        return bs;
+                        return IconNormalizer.Normalize(bs, size);   // маленькие иконки растягиваем до общего размера
                     }
                     finally { DeleteObject(hbm); }
                 }
@@ -110,6 +110,37 @@ public static class IconBuilder
             bi.UriSource = new Uri(path);
             bi.EndInit();
             bi.Freeze();
+            return bi;
+        }
+        catch { return null; }
+    }
+
+    // Маленькая копия иконки для списков: декодируется сразу в нужный размер (меньше памяти) и кэшируется до смены файла
+    static readonly Dictionary<string, (long ticks, BitmapImage img)> IconCache = new();
+
+    public static BitmapImage? LoadPngSmall(string path, int px)
+    {
+        try
+        {
+            if (path.Length == 0 || !File.Exists(path)) return null;
+            var key = path + "|" + px;
+            long ticks = File.GetLastWriteTimeUtc(path).Ticks;
+            lock (IconCache)
+                if (IconCache.TryGetValue(key, out var c) && c.ticks == ticks) return c.img;
+
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            bi.DecodePixelWidth = px;
+            bi.UriSource = new Uri(path);
+            bi.EndInit();
+            bi.Freeze();
+            lock (IconCache)
+            {
+                if (IconCache.Count > 400) IconCache.Clear();
+                IconCache[key] = (ticks, bi);
+            }
             return bi;
         }
         catch { return null; }

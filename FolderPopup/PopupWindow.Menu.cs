@@ -43,31 +43,42 @@ public partial class PopupWindow
         var it = en.Item;
         var path = FsPath(en);
 
-        Add("Открыть", () => OnClick(en));
-        if (CanRunAsAdmin(en)) Add("Открыть от имени администратора", () => RunAsAdmin(en));
+        Add(L.T("Открыть"), () => OnClick(en));
+        if (CanRunAsAdmin(en)) Add(L.T("Открыть от имени администратора"), () => RunAsAdmin(en));
         m.Items.Add(new Separator());
 
         if (path != null)
         {
-            Add("Копировать", () => CopyToClipboard(path));
-            if (it == null || it.Kind is "file" or "folder" or "app") Add("Сжать в ZIP", () => StartHelper("--zip", path));
+            Add(L.T("Копировать"), () => CopyToClipboard(path));
+            Add(L.T("Копировать как путь"), () => CopyAsPath(path));
+            if (it == null || it.Kind is "file" or "folder" or "app")
+            {
+                var pack = new MenuItem { Header = L.T("Сжать как") };
+                var zip = new MenuItem { Header = "ZIP" };
+                zip.Click += (_, _) => StartHelper("--zip", path);
+                var rar = new MenuItem { Header = "RAR" };
+                rar.Click += (_, _) => StartHelper("--rar", path);
+                pack.Items.Add(zip);
+                pack.Items.Add(rar);
+                m.Items.Add(pack);
+            }
         }
-        if (it != null) Add("Переименовать…", () => RenameItem(it));   // меняется только название в попапе
-        if (path != null) Add("Свойства", () => StartHelper("--props", path));
+        if (it != null) Add(L.T("Переименовать…"), () => RenameItem(it));   // меняется только название в попапе
+        if (path != null) Add(L.T("Свойства"), () => StartHelper("--props", path));
 
         if (it != null)
         {
-            if (it.Kind != "startapp") Add("Показать расположение оригинала", () => Reveal(OriginalPath(it)));
+            if (it.Kind != "startapp") Add(L.T("Открыть расположение"), () => Reveal(OriginalPath(it)));
             m.Items.Add(new Separator());
-            Add("Убрать из попапа", () => RemoveItem(it));   // удаляется только наша запись и наша иконка
+            Add(L.T("Убрать из попапа"), () => RemoveItem(it));   // удаляется только наша запись и наша иконка
         }
-        else Add("Показать в Проводнике", () => Reveal(en.FullPath));
+        else Add(L.T("Открыть расположение"), () => Reveal(en.FullPath));
 
         m.Opened += (_, _) => _busy = true;
         m.Closed += (_, _) =>
         {
             _busy = false;
-            Dispatcher.InvokeAsync(() => { if (!_closed && !_busy && !IsActive) CloseSafe(); });
+            Dispatcher.InvokeAsync(() => { if (!_closed && !_busy && !_pinned && !IsActive) CloseSafe(); });
         };
         return m;
     }
@@ -89,7 +100,19 @@ public partial class PopupWindow
             CloseSafe();
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { }   // отказ в окне UAC
-        catch (Exception ex) { Info($"Не удалось запустить от имени администратора:\n{ex.Message}"); }
+        catch (Exception ex) { Info(L.T("Не удалось запустить от имени администратора:") + "\n" + ex.Message); }
+    }
+
+    // «Копировать как путь»: путь в кавычках, как в Проводнике
+    void CopyAsPath(string path)
+    {
+        try
+        {
+            Clipboard.SetText("\"" + path.TrimEnd('\\') + "\"");
+            Clipboard.Flush();
+            CloseSafe();
+        }
+        catch (Exception ex) { Info(L.T("Не удалось скопировать:") + "\n" + ex.Message); }
     }
 
     // Копирует файл или папку в буфер обмена, как в Проводнике (потом можно вставить через Ctrl+V)
@@ -101,7 +124,7 @@ public partial class PopupWindow
             Clipboard.Flush();
             CloseSafe();
         }
-        catch (Exception ex) { Info("Не удалось скопировать:\n" + ex.Message); }
+        catch (Exception ex) { Info(L.T("Не удалось скопировать:") + "\n" + ex.Message); }
     }
 
     // Переименование только внутри попапа: настоящий файл не трогаем
@@ -110,11 +133,14 @@ public partial class PopupWindow
         _busy = true;
         try
         {
-            var name = Prompt.Ask(this, "Новое название", it.Name);
+            var name = Prompt.Ask(this, L.T("Новое название"), it.Name);
             if (string.IsNullOrWhiteSpace(name) || name == it.Name) return;
-            it.Name = name;
+            SyncFromDisk();
+            var cur = _popup.Items.FirstOrDefault(i => i.Id == it.Id);
+            if (cur == null) return;
+            cur.Name = name;
             Store.Save(_popup);
-            ShowLocation(_folder);
+            RefreshView();
         }
         finally { _busy = false; if (!_closed) Activate(); }
     }
@@ -124,7 +150,7 @@ public partial class PopupWindow
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{mode} \"{path}\"") { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{mode} \"{path.TrimEnd('\\')}\"") { UseShellExecute = false });
             CloseSafe();
         }
         catch (Exception ex) { Info(ex.Message); }

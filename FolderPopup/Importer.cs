@@ -56,32 +56,37 @@ public static class Importer
         return count;
     }
 
-    // Проходит по нашим ярлыкам на рабочем столе (в том числе от старых версий и старых путей к exe):
-    // старые «--open путь» превращает в новые попапы, а все ярлыки перепривязывает к текущей программе
-    public static void RepairAll()
+    // Проходит по нашим ярлыкам (рабочий стол, общий рабочий стол, панель задач), в том числе от старых версий,
+    // от удалённой «портативной» копии программы и с другим именем exe: все они привязываются к этой программе.
+    // Старые «--open путь» превращаются в новые попапы. В covered складываются id попапов, у которых ярлык найден.
+    // Возвращает число перепривязанных ярлыков
+    public static int RepairAll(HashSet<string>? covered = null)
     {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        var myExe = Path.GetFileName(Environment.ProcessPath);
-        List<string> files;
-        try { files = Directory.EnumerateFiles(desktop, "*.lnk").ToList(); }
-        catch { return; }
-
-        foreach (var lnk in files)
+        int n = 0;
+        foreach (var dir in ShortcutHelper.ShortcutDirs())
         {
-            try
-            {
-                var s = ShortcutHelper.Shell().CreateShortcut(lnk);
-                string target = s.TargetPath;
-                string args = s.Arguments;
-                if (!args.StartsWith("--open")) continue;
-                if (!string.Equals(Path.GetFileName(target), myExe, StringComparison.OrdinalIgnoreCase)) continue;
+            List<string> files;
+            try { files = Directory.EnumerateFiles(dir, "*.lnk").ToList(); }
+            catch { continue; }
 
-                var arg = args.Substring(6).Trim().Trim('"');
-                var p = Store.Load(arg);
-                if (p == null && Directory.Exists(arg)) p = ImportOne(arg);
-                if (p != null) ShortcutHelper.Create(p, lnk);   // новый путь к exe и актуальная иконка
+            foreach (var lnk in files)
+            {
+                try
+                {
+                    var s = ShortcutHelper.Shell().CreateShortcut(lnk);
+                    string args = s.Arguments;
+                    if (!args.StartsWith("--open")) continue;
+                    if (!ShortcutHelper.IsOurs(lnk)) continue;
+
+                    var arg = args.Substring(6).Trim().Trim('"');
+                    var p = Store.Load(arg);
+                    if (p == null && Directory.Exists(arg)) p = ImportOne(arg);
+                    if (p == null) continue;
+                    if (ShortcutHelper.Create(p, lnk)) { n++; covered?.Add(p.Id); }   // новый путь к exe и актуальная иконка
+                }
+                catch { }
             }
-            catch { }
         }
+        return n;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.IO;
 namespace FolderPopup;
@@ -11,22 +12,39 @@ public static class ShortcutHelper
     static void UpdateItem(string path) => SHChangeNotify(0x00002000, 0x0005, path, IntPtr.Zero);   // SHCNE_UPDATEITEM
     static void UpdateDir(string path) => SHChangeNotify(0x00001000, 0x0005, path, IntPtr.Zero);    // SHCNE_UPDATEDIR
 
-    static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    static string Desktop => FsOps.Desktop;
+
+    // Где могут лежать наши ярлыки: рабочий стол (личный и общий) и закреплённые на панели задач
+    public static IEnumerable<string> ShortcutDirs()
+    {
+        yield return Desktop;
+        var common = FsOps.CommonDesktop;
+        if (common.Length > 0) yield return common;
+        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                  "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
+    }
 
     public static string LnkPath(PopupDef p) => Path.Combine(Desktop, p.Name + ".lnk");
 
     public static dynamic Shell() => Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
 
-    // Наш ли это ярлык (ведёт на FolderPopup.exe с аргументом --open)
-    static bool IsOurs(string lnk)
+    // Наш ли это ярлык: аргумент --open, и он ведёт на эту или другую копию программы
+    // (старый exe мог лежать в другой папке, называться иначе или быть уже удалённым)
+    public static bool IsOurs(string lnk)
     {
         try
         {
             var s = Shell().CreateShortcut(lnk);
             string target = s.TargetPath;
             string args = s.Arguments;
-            return args.StartsWith("--open") &&
-                   string.Equals(Path.GetFileName(target), Path.GetFileName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase);
+            if (!args.StartsWith("--open")) return false;
+
+            var exe = Path.GetFileName(target);
+            if (string.Equals(exe, Path.GetFileName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase)) return true;
+            if (exe.StartsWith("FolderPopup", StringComparison.OrdinalIgnoreCase)) return true;
+
+            var id = args.Substring(6).Trim().Trim('"');
+            return Store.Load(id) != null;   // в аргументе id нашего попапа
         }
         catch { return false; }
     }
@@ -78,11 +96,14 @@ public static class ShortcutHelper
     // Для --cleanup: удаляет все наши ярлыки на рабочем столе (в том числе от версии 1.x)
     public static void DeleteAllOurs()
     {
-        try
+        foreach (var dir in ShortcutDirs())
         {
-            foreach (var f in Directory.EnumerateFiles(Desktop, "*.lnk"))
-                if (IsOurs(f)) try { File.Delete(f); } catch { }
+            try
+            {
+                foreach (var f in Directory.EnumerateFiles(dir, "*.lnk"))
+                    if (IsOurs(f)) try { File.Delete(f); } catch { }
+            }
+            catch { }
         }
-        catch { }
     }
 }
