@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Обычный net10.0-windows (без версии SDK Windows): не нужен пакет проекций WinRT. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Классический COM-interop сознательно: он проверен на всех версиях Windows 10/11. -->
+    <NoWarn>$(NoWarn);SYSLIB1096;SYSLIB1097</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FolderPopup.Application\FolderPopup.Application.csproj" />
+    <ProjectReference Include="..\FolderPopup.Infrastructure\FolderPopup.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
