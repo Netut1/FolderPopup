@@ -1,0 +1,394 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using FolderPopup.Domain;
+using FolderPopup.Infrastructure.Windows;
+using Microsoft.Win32;
+
+namespace FolderPopup.Presentation;
+
+/// <summary>Окно попапа: рисует сетку и принимает действия мыши. Данные и операции живут в PopupSession и сервисах ядра.</summary>
+public partial class PopupWindow : Window
+{
+    const int Cols = PopupSession.Cols, Rows = PopupSession.Rows, PageSize = PopupSession.PageSize;
+
+    readonly AppServices _s = AppServices.Instance;
+    readonly PopupSession _session;
+    readonly int? _cursorX, _cursorY;
+    readonly Dictionary<string, System.Windows.Controls.Image> _imgById = new();
+    int _page;
+    volatile int _loadId;                    // отменяет устаревшую загрузку иконок
+    bool _busy, _closed, _pinned;
+
+    // перетаскивание
+    const string DragFormat = "FolderPopup.Entry";
+    Entry? _pressed, _dragEntry;
+    Point _dragStart;
+    Action? _afterDrag;                      // что сделать, когда перетаскивание закончится
+    Border? _hintCell;
+    DispatcherTimer? _flipTimer;
+    int _flipDir;
+    enum DropMode { None, Before, After, Into }
+
+    readonly bool _light = Theme.IsLight;
+    readonly Color _fgColor;
+    readonly Brush _fg;
+
+    List<Entry> Entries => _session.Entries;
+    string? CurrentFolder => _session.Folder;
+    public string PopupId => _session.PopupId;
+
+    public PopupWindow(PopupSession session, int? cursorX = null, int? cursorY = null)
+    {
+        InitializeComponent();
+        _session = session;
+        _cursorX = cursorX; _cursorY = cursorY;
+        Left = Top = -10000;                 // пока не посчитали позицию, окно за экраном
+        Cells.Columns = Cols; Cells.Rows = Rows;
+
+        _fgColor = Theme.TextColorValue;   // цвет текста из выбранной темы
+        _fg = new SolidColorBrush(_fgColor);
+        FolderTitle.Foreground = BackBtn.Foreground = OpenBtn.Foreground = PinBtn.Foreground = _fg;
+        BackBtn.ToolTip = L.T("Назад");
+        OpenBtn.ToolTip = L.T("Открыть в Проводнике");
+        PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
+
+        Deactivated += (_, _) => { if (!_busy && !_pinned) CloseSafe(); };
+        Closed += (_, _) => { _closed = true; _loadId++; };
+        SourceInitialized += OnSourceInit;
+        Loaded += OnLoaded;
+
+        ShowLocation(null);
+    }
+
+    void CloseSafe() { if (!_closed) Close(); }
+
+    /// <summary>Файлы, перетащенные на ярлык попапа на рабочем столе.</summary>
+    public void AddDroppedFromShortcut(IEnumerable<string> files) => ExternalDrop(files.ToArray(), null);
+
+    // ---------- окно ----------
+
+    void OnSourceInit(object? s, EventArgs e)
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (Environment.OSVersion.Version.Build >= 22621)   // Windows 11 22H2+: акрил
+        {
+            HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
+            var m = new NativeApp.MARGINS { L = -1, R = -1, T = -1, B = -1 };
+            NativeApp.DwmExtendFrameIntoClientArea(h, ref m);
+            int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);   // тема окна
+            v = 3;                  NativeApp.DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
+            v = 2;                  NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+        }
+        else   // запасной вариант для Windows 10: полупрозрачный фон
+        {
+            Background = new SolidColorBrush(_light ? Color.FromArgb(245, 245, 245, 250)
+                                                    : Color.FromArgb(245, 32, 32, 38));
+        }
+    }
+
+    // Позиция считается в физических пикселях по монитору под курсором: так окно не «уезжает» на втором мониторе
+    // и при разном масштабе экранов
+    void OnLoaded(object? s, RoutedEventArgs e)
+    {
+        int cx, cy;
+        if (_cursorX.HasValue && _cursorY.HasValue) { cx = _cursorX.Value; cy = _cursorY.Value; }
+        else if (!MonitorHelper.TryGetCursor(out cx, out cy)) { cx = cy = 0; }
+
+        var area = MonitorHelper.FromPoint(cx, cy);
+        if (area is MonitorArea a)
+        {
+            int w = (int)Math.Round(ActualWidth * a.Scale), h = (int)Math.Round(ActualHeight * a.Scale);
+            int x = Math.Clamp(cx - w / 2, a.Left, Math.Max(a.Left, a.Right - w));
+            int y = Math.Clamp(cy - h / 2, a.Top, Math.Max(a.Top, a.Bottom - h));
+            NativeApp.SetWindowPos(new WindowInteropHelper(this).Handle, NativeApp.HWND_TOPMOST, x, y, 0, 0,
+                                   NativeApp.SWP_NOSIZE | NativeApp.SWP_NOACTIVATE);
+        }
+        Activate();
+        NativeApp.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+
+        EnsureIcons();
+        RefreshShortcutIcon();
+    }
+
+    // ---------- что показываем ----------
+
+    void ShowLocation(string? folder)
+    {
+        _session.Show(folder);
+        SyncHeader();
+        ShowPage(0, force: true);
+    }
+
+    void SyncHeader()
+    {
+        FolderTitle.Text = _session.Title;
+        BackBtn.Visibility = _session.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Enter(string folder) { _session.Enter(folder); SyncHeader(); ShowPage(0, force: true); }
+    void GoBack() { if (_session.GoBack()) { SyncHeader(); ShowPage(0, force: true); } }
+
+    void ShowPage(int page, bool force = false)
+    {
+        int pages = Math.Max(1, (Entries.Count + PageSize - 1) / PageSize);
+        int p = Math.Clamp(page, 0, pages - 1);
+        if (p == _page && !force) return;
+        _page = p;
+
+        Cells.Children.Clear();
+        _imgById.Clear();
+        var live = new List<(string path, System.Windows.Controls.Image img)>();
+        foreach (var en in Entries.Skip(_page * PageSize).Take(PageSize))
+        {
+            var img = new System.Windows.Controls.Image { Width = 48, Height = 48, Margin = new Thickness(0, 0, 0, 6) };
+            if (en.Item != null)
+            {
+                img.Source = IconService.LoadPng(IconService.IconPath(_session.PopupId, en.Item.Id));   // наша собственная иконка
+                _imgById[en.Item.Id] = img;
+            }
+            else live.Add((en.FullPath, img));                         // содержимое реальной папки: иконки у Windows
+            Cells.Children.Add(MakeCell(en, img));
+        }
+
+        Dots.Children.Clear();
+        if (pages > 1)
+            for (int i = 0; i < pages; i++)
+                Dots.Children.Add(new System.Windows.Shapes.Ellipse
+                {
+                    Width = 7, Height = 7, Margin = new Thickness(3, 0, 3, 0),
+                    Fill = new SolidColorBrush(Color.FromArgb(i == _page ? (byte)255 : (byte)90,
+                                                              _fgColor.R, _fgColor.G, _fgColor.B))
+                });
+
+        if (live.Count > 0) LoadIcons(live);
+    }
+
+    // Иконки реальных папок грузятся в фоне; не получившиеся пробуем ещё раз через 0,7 с
+    void LoadIcons(List<(string path, System.Windows.Controls.Image img)> jobs)
+    {
+        int id = ++_loadId;
+        Sta.Run(() =>
+        {
+            var failed = new List<(string path, System.Windows.Controls.Image img)>();
+            foreach (var j in jobs)
+            {
+                if (id != _loadId) return;
+                var bmp = IconService.ShellIcon(j.path, 64);
+                if (bmp == null) failed.Add(j); else SetIcon(j.img, bmp, id);
+            }
+            if (failed.Count == 0) return;
+
+            System.Threading.Thread.Sleep(700);
+            foreach (var j in failed)
+            {
+                if (id != _loadId) return;
+                SetIcon(j.img, IconService.ShellIconOrAssociated(j.path, 64), id);
+            }
+        });
+    }
+
+    void SetIcon(System.Windows.Controls.Image img, System.Windows.Media.Imaging.BitmapSource? bmp, int id) =>
+        Dispatcher.InvokeAsync(() => { if (id == _loadId) img.Source = bmp; });
+
+    UIElement MakeCell(Entry en, System.Windows.Controls.Image img)
+    {
+        bool missing = _session.IsMissing(en);
+        var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(img);
+        panel.Children.Add(new TextBlock
+        {
+            Text = en.Name, Foreground = _fg, FontSize = 12, MaxHeight = 32,
+            TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(4, 0, 4, 0)
+        });
+        var hover = new SolidColorBrush(_light ? Color.FromArgb(40, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
+        var cell = new Border
+        {
+            Width = 92, Height = 100, CornerRadius = new CornerRadius(12),
+            Background = Brushes.Transparent, Child = panel, Cursor = Cursors.Hand,
+            Opacity = missing ? 0.45 : 1,
+            ToolTip = missing ? L.T("Не найдено") : null,
+            ContextMenu = BuildMenu(en),
+            AllowDrop = true
+        };
+        cell.MouseEnter += (_, _) => { if (_hintCell != cell) cell.Background = hover; };
+        cell.MouseLeave += (_, _) => { if (_hintCell != cell) cell.Background = Brushes.Transparent; };
+
+        // Клик открывает элемент; если мышь сдвинули с нажатой кнопкой, начинается перетаскивание
+        cell.MouseLeftButtonDown += (_, e) => { _pressed = en; _dragStart = e.GetPosition(this); };
+        cell.MouseMove += (_, e) =>
+        {
+            if (_pressed != en || e.LeftButton != MouseButtonState.Pressed) return;
+            var pos = e.GetPosition(this);
+            if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            _pressed = null;
+            StartDrag(cell, en);
+        };
+        cell.MouseLeftButtonUp += (_, _) => { if (_pressed == en) { _pressed = null; OnClick(en); } };
+        cell.DragOver += (_, e) => Cell_DragOver(cell, en, e);
+        cell.DragLeave += (_, _) => { if (_hintCell == cell) ClearHint(); };
+        cell.Drop += (_, e) => Cell_Drop(cell, en, e);
+        return cell;
+    }
+
+    // ---------- действия ----------
+
+    void OnClick(Entry en, bool confirmed = false)
+    {
+        switch (_session.Open(en, confirmed, out var msg))
+        {
+            case OpenOutcome.Navigated: SyncHeader(); ShowPage(0, force: true); break;
+            case OpenOutcome.Done: CloseSafe(); break;
+            case OpenOutcome.Missing: if (en.Item != null) HandleMissing(en.Item); break;
+            case OpenOutcome.NeedsConfirmation: ConfirmTampered(en); break;
+            default: Info(L.F("Не удалось открыть «{0}»:\n{1}", en.Name, msg)); break;
+        }
+    }
+
+    // Файл данных попапа изменили вне программы: запускаем программу и ярлыки только с подтверждением
+    void ConfirmTampered(Entry en)
+    {
+        _busy = true;
+        try
+        {
+            var r = Dlg.Show(this,
+                L.F("Файл данных этого попапа был изменён вне программы.\nПроверьте, что вы доверяете содержимому, прежде чем запускать «{0}».", en.Name) + "\n\n" + L.T("Запустить?"),
+                "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (r == MessageBoxResult.Yes) { _session.Trust(); OnClick(en, confirmed: true); }
+        }
+        finally { _busy = false; if (!_closed) Activate(); }
+    }
+
+    void Reveal(string? path)
+    {
+        if (path != null && (File.Exists(path) || Directory.Exists(path)))
+        {
+            try { WindowsProcessLauncher.Reveal(path); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            CloseSafe();
+        }
+        else Info(L.T("Не найдено:") + "\n" + path);
+    }
+
+    // Показывает ошибку, если операция не удалась, и перерисовывает текущее место
+    bool Done(OpResult r)
+    {
+        RefreshView();
+        if (!r.Ok) { Info(r.Message); return false; }
+        RefreshShortcutIcon();
+        return true;
+    }
+
+    void RemoveItem(PopupItem it) => Done(_session.RemoveItem(it.Id));
+
+    // Перерисовывает текущее место, оставаясь на той же странице
+    void RefreshView()
+    {
+        if (!_session.Reload()) { CloseSafe(); return; }   // попап удалили в другом окне
+        int pg = _page;
+        SyncHeader();
+        ShowPage(pg, force: true);
+    }
+
+    // Элемент не найден: приложение предлагаем убрать, остальное можно перенести или убрать
+    void HandleMissing(PopupItem it)
+    {
+        _busy = true;
+        try
+        {
+            if (it.Kind is ItemKind.App or ItemKind.StartApp)
+            {
+                var r = Dlg.Show(this, L.F("Приложение «{0}» не найдено.\n\nУбрать его из попапа?", it.Name),
+                    "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes) RemoveItem(it);
+            }
+            else
+            {
+                var r = Dlg.Show(this,
+                    L.F("«{0}» не найден (возможно, его переместили).\n\nДа: указать новое расположение\nНет: убрать из попапа\nОтмена: ничего не делать", it.Name),
+                    "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes) Relocate(it);
+                else if (r == MessageBoxResult.No) RemoveItem(it);
+            }
+        }
+        finally { _busy = false; if (!_closed) Activate(); }
+    }
+
+    void Relocate(PopupItem it)
+    {
+        string? path = null;
+        if (it.Kind == ItemKind.Folder)
+        {
+            var d = new OpenFolderDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
+            if (d.ShowDialog(this) == true) path = d.FolderName;
+        }
+        else
+        {
+            var d = new OpenFileDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
+            if (d.ShowDialog(this) == true) path = d.FileName;
+        }
+        if (path == null) return;
+        Done(_session.Relocate(it, path));
+        EnsureIcons();
+    }
+
+    void Info(string text)
+    {
+        _busy = true;
+        try { Dlg.Show(this, text, "Folder Popup"); }
+        finally { _busy = false; if (!_closed) Activate(); }
+    }
+
+    void Back_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    // Кнопка «закрепить»: окно не закрывается при потере фокуса, и в него можно перетащить файлы с рабочего стола
+    void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        _pinned = !_pinned;
+        PinBtn.Opacity = _pinned ? 1 : 0.45;
+    }
+
+    // Кнопка «↗»: в корне попапа показывает папку с его данными, внутри реальной папки открывает её
+    void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var path = CurrentFolder ?? _s.Vault.FolderFor(_session.Popup.Name);
+        if (!Directory.Exists(path)) path = Path.Combine(Config.PopupsDir, _session.PopupId);
+        try { WindowsProcessLauncher.OpenPath(path); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        CloseSafe();
+    }
+
+    // ---------- иконки в фоне ----------
+
+    // Для элементов без иконки повторяем попытки (до 8 секунд, пока попап открыт)
+    void EnsureIcons() =>
+        _session.EnsureIcons(it => Dispatcher.InvokeAsync(() =>
+        {
+            if (_closed) return;
+            if (_imgById.TryGetValue(it.Id, out var img)) img.Source = IconService.LoadPng(IconService.IconPath(_session.PopupId, it.Id));
+            RefreshShortcutIcon();
+        }), () => _closed);
+
+    // Иконка ярлыка на рабочем столе пересобирается, если состав попапа или иконки изменились
+    void RefreshShortcutIcon() => _s.RefreshShortcutAsync(_session.Popup);
+
+    // ---------- клавиши и колесо ----------
+
+    void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { if (_session.CanGoBack) GoBack(); else CloseSafe(); }
+        else if (e.Key == Key.Right) ShowPage(_page + 1);
+        else if (e.Key == Key.Left) ShowPage(_page - 1);
+    }
+
+    void Window_MouseWheel(object sender, MouseWheelEventArgs e) =>
+        ShowPage(_page + (e.Delta < 0 ? 1 : -1));
+}

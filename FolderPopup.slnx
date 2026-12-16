@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FolderPopup.Application/FolderPopup.Application.csproj" />
+    <Project Path="src/FolderPopup.Domain/FolderPopup.Domain.csproj" />
+    <Project Path="src/FolderPopup.Infrastructure.Windows/FolderPopup.Infrastructure.Windows.csproj" />
+    <Project Path="src/FolderPopup.Infrastructure/FolderPopup.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FolderPopup.Tests/FolderPopup.Tests.csproj" />
+  </Folder>
+</Solution>

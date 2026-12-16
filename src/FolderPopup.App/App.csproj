@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>FolderPopup</AssemblyName>
+    <RootNamespace>FolderPopup.Presentation</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);SYSLIB1096;SYSLIB1097</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FolderPopup.Application\Application.csproj" />
+    <ProjectReference Include="..\FolderPopup.Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\FolderPopup.Infrastructure.Windows\Infrastructure.Windows.csproj" />
+  </ItemGroup>
+</Project>
