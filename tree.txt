@@ -1,0 +1,321 @@
+Folder PATH listing
+Volume serial number is 7A01-9D4E
+C:.
+|   .gitattributes
+|   .gitignore
+|   Directory.Build.props
+|   FolderPopup.slnx
+|   README.md
+|   tree.txt
+|   
++---installer
+|   |   FolderPopup.iss
+|   |   
+|   \---Output
++---publish
+|   +---x64
+|   |       FolderPopup.pdb
+|   |       
+|   \---x86
+|           FolderPopup.pdb
+|           
++---src
+|   +---FolderPopup.Application
+|   |   |   Application.csproj
+|   |   |   
+|   |   +---Abstractions
+|   |   |       Errors.cs
+|   |   |       Ports.cs
+|   |   |       
+|   |   +---bin
+|   |   |   \---Debug
+|   |   |       \---net10.0
+|   |   |               Application.deps.json
+|   |   |               Application.dll
+|   |   |               Application.pdb
+|   |   |               Domain.dll
+|   |   |               Domain.pdb
+|   |   |               
+|   |   +---obj
+|   |   |   |   Application.csproj.nuget.dgspec.json
+|   |   |   |   Application.csproj.nuget.g.props
+|   |   |   |   Application.csproj.nuget.g.targets
+|   |   |   |   FolderPopup.Application.csproj.nuget.dgspec.json
+|   |   |   |   FolderPopup.Application.csproj.nuget.g.props
+|   |   |   |   FolderPopup.Application.csproj.nuget.g.targets
+|   |   |   |   project.assets.json
+|   |   |   |   project.nuget.cache
+|   |   |   |   
+|   |   |   \---Debug
+|   |   |       \---net10.0
+|   |   |           |   .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
+|   |   |           |   Applicat.44B5EDA2.Up2Date
+|   |   |           |   Application.AssemblyInfo.cs
+|   |   |           |   Application.AssemblyInfoInputs.cache
+|   |   |           |   Application.assets.cache
+|   |   |           |   Application.csproj.AssemblyReference.cache
+|   |   |           |   Application.csproj.CoreCompileInputs.cache
+|   |   |           |   Application.csproj.FileListAbsolute.txt
+|   |   |           |   Application.dll
+|   |   |           |   Application.GeneratedMSBuildEditorConfig.editorconfig
+|   |   |           |   Application.pdb
+|   |   |           |   Application.sourcelink.json
+|   |   |           |   FolderPopup.Application.AssemblyInfo.cs
+|   |   |           |   FolderPopup.Application.AssemblyInfoInputs.cache
+|   |   |           |   FolderPopup.Application.assets.cache
+|   |   |           |   FolderPopup.Application.GeneratedMSBuildEditorConfig.editorconfig
+|   |   |           |   
+|   |   |           +---ref
+|   |   |           |       Application.dll
+|   |   |           |       
+|   |   |           \---refint
+|   |   |                   Application.dll
+|   |   |                   
+|   |   +---Policy
+|   |   |       PathSafetyPolicy.cs
+|   |   |       
+|   |   \---Services
+|   |           FileActionService.cs
+|   |           ItemService.cs
+|   |           LaunchService.cs
+|   |           PopupService.cs
+|   |           
+|   +---FolderPopup.Domain
+|   |   |   Domain.csproj
+|   |   |   ItemKind.cs
+|   |   |   PathKey.cs
+|   |   |   Popup.cs
+|   |   |   PopupItem.cs
+|   |   |   PopupName.cs
+|   |   |   
+|   |   +---bin
+|   |   |   \---Debug
+|   |   |       \---net10.0
+|   |   |               Domain.deps.json
+|   |   |               Domain.dll
+|   |   |               Domain.pdb
+|   |   |               
+|   |   \---obj
+|   |       |   Domain.csproj.nuget.dgspec.json
+|   |       |   Domain.csproj.nuget.g.props
+|   |       |   Domain.csproj.nuget.g.targets
+|   |       |   FolderPopup.Domain.csproj.nuget.dgspec.json
+|   |       |   FolderPopup.Domain.csproj.nuget.g.props
+|   |       |   FolderPopup.Domain.csproj.nuget.g.targets
+|   |       |   project.assets.json
+|   |       |   project.nuget.cache
+|   |       |   
+|   |       \---Debug
+|   |           \---net10.0
+|   |               |   .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
+|   |               |   Domain.AssemblyInfo.cs
+|   |               |   Domain.AssemblyInfoInputs.cache
+|   |               |   Domain.assets.cache
+|   |               |   Domain.csproj.CoreCompileInputs.cache
+|   |               |   Domain.csproj.FileListAbsolute.txt
+|   |               |   Domain.csproj.Up2Date
+|   |               |   Domain.dll
+|   |               |   Domain.GeneratedMSBuildEditorConfig.editorconfig
+|   |               |   Domain.pdb
+|   |               |   Domain.sourcelink.json
+|   |               |   FolderPopup.Domain.AssemblyInfo.cs
+|   |               |   FolderPopup.Domain.AssemblyInfoInputs.cache
+|   |               |   FolderPopup.Domain.assets.cache
+|   |               |   FolderPopup.Domain.GeneratedMSBuildEditorConfig.editorconfig
+|   |               |   
+|   |               +---ref
+|   |               |       Domain.dll
+|   |               |       
+|   |               \---refint
+|   |                       Domain.dll
+|   |                       
+|   +---FolderPopup.Infrastructure
+|   |   |   Infrastructure.csproj
+|   |   |   
+|   |   +---bin
+|   |   |   \---Debug
+|   |   |       \---net10.0
+|   |   |               Application.dll
+|   |   |               Application.pdb
+|   |   |               Domain.dll
+|   |   |               Domain.pdb
+|   |   |               Infrastructure.deps.json
+|   |   |               Infrastructure.dll
+|   |   |               Infrastructure.pdb
+|   |   |               
+|   |   +---Files
+|   |   |       JsonlOperationJournal.cs
+|   |   |       ManagedFileOperations.cs
+|   |   |       
+|   |   +---obj
+|   |   |   |   FolderPopup.Infrastructure.csproj.nuget.dgspec.json
+|   |   |   |   FolderPopup.Infrastructure.csproj.nuget.g.props
+|   |   |   |   FolderPopup.Infrastructure.csproj.nuget.g.targets
+|   |   |   |   Infrastructure.csproj.nuget.dgspec.json
+|   |   |   |   Infrastructure.csproj.nuget.g.props
+|   |   |   |   Infrastructure.csproj.nuget.g.targets
+|   |   |   |   project.assets.json
+|   |   |   |   project.nuget.cache
+|   |   |   |   
+|   |   |   \---Debug
+|   |   |       \---net10.0
+|   |   |           |   .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
+|   |   |           |   FolderPopup.Infrastructure.AssemblyInfo.cs
+|   |   |           |   FolderPopup.Infrastructure.AssemblyInfoInputs.cache
+|   |   |           |   FolderPopup.Infrastructure.assets.cache
+|   |   |           |   FolderPopup.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+|   |   |           |   Infrastr.15EFFBFE.Up2Date
+|   |   |           |   Infrastructure.AssemblyInfo.cs
+|   |   |           |   Infrastructure.AssemblyInfoInputs.cache
+|   |   |           |   Infrastructure.assets.cache
+|   |   |           |   Infrastructure.csproj.AssemblyReference.cache
+|   |   |           |   Infrastructure.csproj.CoreCompileInputs.cache
+|   |   |           |   Infrastructure.csproj.FileListAbsolute.txt
+|   |   |           |   Infrastructure.dll
+|   |   |           |   Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+|   |   |           |   Infrastructure.pdb
+|   |   |           |   Infrastructure.sourcelink.json
+|   |   |           |   
+|   |   |           +---ref
+|   |   |           |       Infrastructure.dll
+|   |   |           |       
+|   |   |           \---refint
+|   |   |                   Infrastructure.dll
+|   |   |                   
+|   |   +---Security
+|   |   |       HmacSigner.cs
+|   |   |       
+|   |   \---Storage
+|   |           FileLinkStore.cs
+|   |           JsonPopupRepository.cs
+|   |           PopupDto.cs
+|   |           
+|   \---FolderPopup.Infrastructure.Windows
+|       |   Infrastructure.Windows.csproj
+|       |   
+|       +---bin
+|       |   \---Debug
+|       |       \---net10.0-windows
+|       |               Application.dll
+|       |               Application.pdb
+|       |               Domain.dll
+|       |               Domain.pdb
+|       |               Infrastructure.dll
+|       |               Infrastructure.pdb
+|       |               Infrastructure.Windows.deps.json
+|       |               Infrastructure.Windows.dll
+|       |               Infrastructure.Windows.pdb
+|       |               
+|       +---Interop
+|       |       ShellInterop.cs
+|       |       
+|       +---obj
+|       |   |   FolderPopup.Infrastructure.Windows.csproj.nuget.dgspec.json
+|       |   |   FolderPopup.Infrastructure.Windows.csproj.nuget.g.props
+|       |   |   FolderPopup.Infrastructure.Windows.csproj.nuget.g.targets
+|       |   |   Infrastructure.Windows.csproj.nuget.dgspec.json
+|       |   |   Infrastructure.Windows.csproj.nuget.g.props
+|       |   |   Infrastructure.Windows.csproj.nuget.g.targets
+|       |   |   project.assets.json
+|       |   |   project.nuget.cache
+|       |   |   
+|       |   \---Debug
+|       |       \---net10.0-windows
+|       |           |   .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
+|       |           |   FolderPopup.Infrastructure.Windows.AssemblyInfo.cs
+|       |           |   FolderPopup.Infrastructure.Windows.AssemblyInfoInputs.cache
+|       |           |   FolderPopup.Infrastructure.Windows.assets.cache
+|       |           |   FolderPopup.Infrastructure.Windows.GeneratedMSBuildEditorConfig.editorconfig
+|       |           |   Infrastr.6BC8DE14.Up2Date
+|       |           |   Infrastructure.Windows.AssemblyInfo.cs
+|       |           |   Infrastructure.Windows.AssemblyInfoInputs.cache
+|       |           |   Infrastructure.Windows.assets.cache
+|       |           |   Infrastructure.Windows.csproj.AssemblyReference.cache
+|       |           |   Infrastructure.Windows.csproj.CoreCompileInputs.cache
+|       |           |   Infrastructure.Windows.csproj.FileListAbsolute.txt
+|       |           |   Infrastructure.Windows.dll
+|       |           |   Infrastructure.Windows.GeneratedMSBuildEditorConfig.editorconfig
+|       |           |   Infrastructure.Windows.pdb
+|       |           |   Infrastructure.Windows.sourcelink.json
+|       |           |   
+|       |           +---ref
+|       |           |       Infrastructure.Windows.dll
+|       |           |       
+|       |           \---refint
+|       |                   Infrastructure.Windows.dll
+|       |                   
+|       +---Shell
+|       |       DesktopShortcutService.cs
+|       |       ShellIconSource.cs
+|       |       ShellLink.cs
+|       |       StartAppsCatalog.cs
+|       |       WindowsItemResolver.cs
+|       |       WindowsProcessLauncher.cs
+|       |       
+|       +---System
+|       |       LegacyCleanup.cs
+|       |       MonitorHelper.cs
+|       |       SystemPaths.cs
+|       |       
+|       \---Update
+|               AuthenticodeVerifier.cs
+|               GitHubUpdateClient.cs
+|               
+\---tests
+    \---FolderPopup.Tests
+        |   Program.cs
+        |   Tests.csproj
+        |   
+        +---bin
+        |   \---Debug
+        |       \---net10.0
+        |               Application.dll
+        |               Application.pdb
+        |               Domain.dll
+        |               Domain.pdb
+        |               Infrastructure.dll
+        |               Infrastructure.pdb
+        |               Tests.deps.json
+        |               Tests.dll
+        |               Tests.exe
+        |               Tests.pdb
+        |               Tests.runtimeconfig.dev.json
+        |               Tests.runtimeconfig.json
+        |               
+        \---obj
+            |   FolderPopup.Tests.csproj.nuget.dgspec.json
+            |   FolderPopup.Tests.csproj.nuget.g.props
+            |   FolderPopup.Tests.csproj.nuget.g.targets
+            |   project.assets.json
+            |   project.nuget.cache
+            |   Tests.csproj.nuget.dgspec.json
+            |   Tests.csproj.nuget.g.props
+            |   Tests.csproj.nuget.g.targets
+            |   
+            \---Debug
+                \---net10.0
+                    |   .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
+                    |   apphost.exe
+                    |   FolderPopup.Tests.AssemblyInfo.cs
+                    |   FolderPopup.Tests.AssemblyInfoInputs.cache
+                    |   FolderPopup.Tests.assets.cache
+                    |   FolderPopup.Tests.GeneratedMSBuildEditorConfig.editorconfig
+                    |   Tests.AssemblyInfo.cs
+                    |   Tests.AssemblyInfoInputs.cache
+                    |   Tests.assets.cache
+                    |   Tests.csproj.AssemblyReference.cache
+                    |   Tests.csproj.CoreCompileInputs.cache
+                    |   Tests.csproj.FileListAbsolute.txt
+                    |   Tests.csproj.Up2Date
+                    |   Tests.dll
+                    |   Tests.GeneratedMSBuildEditorConfig.editorconfig
+                    |   Tests.genruntimeconfig.cache
+                    |   Tests.pdb
+                    |   Tests.sourcelink.json
+                    |   
+                    +---ref
+                    |       Tests.dll
+                    |       
+                    \---refint
+                            Tests.dll
+                            
