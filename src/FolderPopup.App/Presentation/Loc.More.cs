@@ -78,5 +78,7 @@ public static partial class L
         ["Ярлык попадёт в корзину программы, его можно вернуть"] = "The shortcut goes to the program's trash and can be restored",
         ["текст"] = "text",
         ["шаблон {0}"] = "template {0}",
+        ["Готово. Файл вернулся на рабочий стол и убран из попапа. Чтобы вернуть его в попап, перетащите файл на попап. «Отменить последнее действие» в трее вернёт и файл, и запись."] = "Done. The file is back on the desktop and removed from the popup. Drag it onto the popup to put it back. “Undo last action” in the tray restores both the file and the entry.",
+        ["сборка"] = "build",
     };
 }

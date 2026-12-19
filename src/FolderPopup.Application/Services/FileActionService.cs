@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FolderPopup.Domain;
 
@@ -64,7 +65,8 @@ namespace FolderPopup.Application
 
         // ---------- перемещение оригинала ----------
 
-        public JournalEntry MoveOriginal(string path, string destDir)
+        /// <param name="detach">Убрать из попапов записи об этом файле (после переноса они не нужны); «Отменить» вернёт и файл, и записи.</param>
+        public JournalEntry MoveOriginal(string path, string destDir, bool detach = false)
         {
             path = PathKey.Trim(path);
             destDir = PathKey.Trim(destDir);
@@ -80,7 +82,7 @@ namespace FolderPopup.Application
                 return Record(JournalKind.Move, path, path, noop: true);   // уже там
 
             var dest = UniquePath(destDir, PathKey.LeafName(path), _fs.DirectoryExists(path));
-            return Execute(JournalKind.Move, path, dest);
+            return Execute(JournalKind.Move, path, dest, detach ? Snapshot(path) : null);
         }
 
         // ---------- корзина программы ----------
@@ -113,7 +115,41 @@ namespace FolderPopup.Application
 
             Wrap(() => _ops.Move(e.To, e.From));
             _popups.RetargetEverywhere(e.To, e.From);
+            if (e.Detached != null) foreach (var d in e.Detached) Restore(d, e.From);
             _journal.MarkUndone(e.Id);
+        }
+
+        // Записи попапов, которые ссылаются на этот файл или папку (до переноса)
+        List<DetachedItem> Snapshot(string path)
+        {
+            var list = new List<DetachedItem>();
+            foreach (var p in _popups.LoadAll().Popups)
+                for (int i = 0; i < p.Items.Count; i++)
+                {
+                    var it = p.Items[i];
+                    if (!it.PointsToPath || !PathKey.Equal(it.Target, path)) continue;
+                    list.Add(new DetachedItem
+                    {
+                        PopupId = p.Id, Index = i, Id = it.Id, Name = it.Name, Kind = it.Kind.ToString(),
+                        Target = it.Target, Args = it.Args, WorkDir = it.WorkDir, Source = it.Source
+                    });
+                }
+            return list;
+        }
+
+        void Restore(DetachedItem d, string target)
+        {
+            if (!Enum.TryParse<ItemKind>(d.Kind, out var kind)) return;
+            try
+            {
+                _popups.Update(d.PopupId, p =>
+                {
+                    if (p.Find(d.Id) != null) return;   // запись уже на месте
+                    var added = p.Add(new PopupItem(d.Id, d.Name, kind, target, d.Args, d.WorkDir, d.Source));
+                    p.Move(added.Id, d.Index);
+                });
+            }
+            catch (OperationException) { /* попап удалён: возвращать запись некуда, файл уже на месте */ }
         }
 
         static bool IsCaseOnly(JournalEntry e) =>
@@ -121,10 +157,10 @@ namespace FolderPopup.Application
 
         // ---------- внутренности ----------
 
-        JournalEntry Execute(JournalKind kind, string from, string to)
+        JournalEntry Execute(JournalKind kind, string from, string to, List<DetachedItem>? detach = null)
         {
             Wrap(() => _ops.Move(from, to));
-            var entry = Record(kind, from, to, noop: false);
+            var entry = Record(kind, from, to, noop: false, detached: detach != null && detach.Count > 0 ? detach : null);
             // Файл уже на новом месте. Если обновление ссылок не удалось, операцию откатываем, чтобы ссылки не «повисли».
             try { _popups.RetargetEverywhere(from, to); }
             catch
@@ -132,12 +168,18 @@ namespace FolderPopup.Application
                 try { _ops.Move(to, from); _journal.MarkUndone(entry.Id); } catch { /* журнал хранит запись, откат можно повторить вручную */ }
                 throw;
             }
+            if (detach != null)
+                foreach (var d in detach)
+                {
+                    try { _popups.Update(d.PopupId, p => p.Remove(d.Id)); }
+                    catch (OperationException) { /* запись останется со ссылкой на новое место */ }
+                }
             return entry;
         }
 
-        JournalEntry Record(JournalKind kind, string from, string to, bool noop)
+        JournalEntry Record(JournalKind kind, string from, string to, bool noop, List<DetachedItem>? detached = null)
         {
-            var e = new JournalEntry { Kind = kind, From = from, To = to, Undone = noop };
+            var e = new JournalEntry { Kind = kind, From = from, To = to, Undone = noop, Detached = detached };
             if (!noop) _journal.Append(e);
             return e;
         }

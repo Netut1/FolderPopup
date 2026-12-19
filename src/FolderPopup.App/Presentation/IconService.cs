@@ -15,7 +15,7 @@ namespace FolderPopup.Presentation;
 /// <summary>Иконки элементов: свои PNG в данных попапа, иконки оболочки для реальных папок, иконка ярлыка на рабочем столе.</summary>
 public sealed class IconService
 {
-    const string IconsRev = "3";   // версия обработки иконок (как в версии 1.x): маленькие иконки растягиваются до общего размера
+    const string IconsRev = "5";   // версия обработки иконок (как в версии 1.x): маленькие иконки растягиваются до общего размера
     readonly ILinkStore _links;
     readonly Dictionary<string, (long ticks, BitmapImage img)> _cache = new();
 

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using FolderPopup.Application;
 using FolderPopup.Domain;
 
@@ -23,6 +24,16 @@ namespace FolderPopup.Infrastructure.Windows
             try
             {
                 var id = PopupItem.NewId();
+
+                // приложение из меню «Пуск», выбранное в списке: shell:AppsFolder\<id>
+                if (path.StartsWith(StartAppsCatalog.Prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var appId = path.Substring(StartAppsCatalog.Prefix.Length);
+                    var found = _startApps.List().FirstOrDefault(a => string.Equals(a.AppId, appId, StringComparison.OrdinalIgnoreCase));
+                    if (found == null) { reason = "not-found"; return null; }
+                    return new ResolvedItem(new PopupItem(id, found.Name, ItemKind.StartApp, found.AppId, source: path),
+                                            iconSource: StartAppsCatalog.ParsingName(found.AppId));
+                }
 
                 if (Directory.Exists(path))
                 {

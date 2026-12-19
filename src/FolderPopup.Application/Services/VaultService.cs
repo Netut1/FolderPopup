@@ -40,7 +40,8 @@ namespace FolderPopup.Application
         }
 
         /// <summary>Возвращает оригинал в указанную папку (обычно на рабочий стол).</summary>
-        public JournalEntry Return(string path, string destDir) => _files.MoveOriginal(path, destDir);
+        /// <param name="detach">Убрать записи об этом файле из попапов; «Отменить» вернёт файл и записи.</param>
+        public JournalEntry Return(string path, string destDir, bool detach = false) => _files.MoveOriginal(path, destDir, detach);
 
         public bool HasFiles(string popupName)
         {

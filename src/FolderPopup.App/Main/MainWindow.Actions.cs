@@ -255,9 +255,11 @@ public partial class MainWindow
 
     // ---------- возврат на рабочий стол ----------
 
+    // Возврат на рабочий стол убирает элемент из попапа: файл снова обычный. Чтобы вернуть его в попап, достаточно перетащить файл на попап.
     void ReturnItem(ItemNode it)
     {
-        if (Try(() => S.Vault.Return(it.Item.Target, Desktop))) Info(L.T("Готово. Файл вернулся на рабочий стол; ссылка в попапе обновлена. Отменить можно через значок в трее."));
+        if (Try(() => S.Vault.Return(it.Item.Target, Desktop, detach: true)))
+            Info(L.T("Готово. Файл вернулся на рабочий стол и убран из попапа. Чтобы вернуть его в попап, перетащите файл на попап. «Отменить последнее действие» в трее вернёт и файл, и запись."));
         Reload(it.Owner.Id);
     }
 
@@ -269,7 +271,7 @@ public partial class MainWindow
         var dir = S.Vault.FolderFor(popupName);
         foreach (var path in Directory.EnumerateFileSystemEntries(dir).ToList())
         {
-            try { S.Vault.Return(path, Desktop); n++; }
+            try { S.Vault.Return(path, Desktop, detach: true); n++; }   // вернувшийся файл больше не числится в попапе
             catch (Exception ex) when (ex is OperationException or IOException or UnauthorizedAccessException)
             { errors.Add(Path.GetFileName(path) + ": " + ErrorText.Of(ex)); }
         }

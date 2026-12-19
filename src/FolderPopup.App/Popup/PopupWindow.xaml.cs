@@ -62,6 +62,7 @@ public partial class PopupWindow : Window
         PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
 
         Deactivated += (_, _) => { if (!_busy && !_pinned) CloseSafe(); };
+        Closing += (_, _) => _closed = true;   // после начала закрытия повторный Close() вызывает исключение
         Closed += (_, _) => { _closed = true; _loadId++; };
         SourceInitialized += OnSourceInit;
         Loaded += OnLoaded;
@@ -69,7 +70,13 @@ public partial class PopupWindow : Window
         ShowLocation(null);
     }
 
-    void CloseSafe() { if (!_closed) Close(); }
+    void CloseSafe()
+    {
+        if (_closed) return;
+        _closed = true;
+        try { Close(); }
+        catch (InvalidOperationException) { }   // окно уже закрывается: ничего делать не нужно
+    }
 
     /// <summary>Файлы, перетащенные на ярлык попапа на рабочем столе.</summary>
     public void AddDroppedFromShortcut(IEnumerable<string> files) => ExternalDrop(files.ToArray(), null);

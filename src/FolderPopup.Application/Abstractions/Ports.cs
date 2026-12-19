@@ -52,6 +52,21 @@ namespace FolderPopup.Application
         public string From { get; set; } = "";
         public string To { get; set; } = "";
         public bool Undone { get; set; }
+        /// <summary>Записи попапов, убранные вместе с этой операцией; «Отменить» возвращает их на прежнее место.</summary>
+        public List<DetachedItem>? Detached { get; set; }
+    }
+
+    public sealed class DetachedItem
+    {
+        public string PopupId { get; set; } = "";
+        public int Index { get; set; }
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string Target { get; set; } = "";
+        public string Args { get; set; } = "";
+        public string WorkDir { get; set; } = "";
+        public string Source { get; set; } = "";
     }
 
     public interface IOperationJournal

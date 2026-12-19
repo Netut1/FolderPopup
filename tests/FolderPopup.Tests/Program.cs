@@ -369,5 +369,23 @@ static class Program
         T.Ok(File.Exists(doc) && w.Repo.Load(p.Id)!.Items[0].Target == doc, "возврат на стол восстанавливает файл и ссылку");
         T.Ok(Directory.Exists(Path.Combine(vroot, "Работа2")), "папка попапа остаётся на диске");
         T.Throws(ErrorCode.NotFound, () => w.Actions.Undo(e.Id), "устаревшая операция не отменяется вслепую");
+
+        // возврат с удалением записи из попапа и отмена, которая возвращает и файл, и запись
+        var a = Path.Combine(w.Files, "а.txt"); var b = Path.Combine(w.Files, "б.txt"); var c = Path.Combine(w.Files, "в.txt");
+        foreach (var f in new[] { a, b, c }) File.WriteAllText(f, "x");
+        var q = w.Popups.Create("Учёба");
+        items.Add(q.Id, new[] { a, b, c });
+        var idB = w.Repo.Load(q.Id)!.Items[1].Id;
+        vault.Store(b, "Учёба");
+        var inV = Path.Combine(vroot, "Учёба", "б.txt");
+        var ret = vault.Return(inV, w.Files, detach: true);
+        var after = w.Repo.Load(q.Id)!;
+        T.Ok(File.Exists(b) && after.Items.Count == 2 && after.Find(idB) == null, "возврат с detach убирает запись из попапа");
+        w.Actions.Undo(ret.Id);
+        var back = w.Repo.Load(q.Id)!;
+        T.Ok(File.Exists(inV) && !File.Exists(b), "отмена возвращает файл в папку попапа");
+        T.Ok(back.Items.Count == 3 && back.Items[1].Id == idB && back.Items[1].Target == inV, "отмена возвращает запись на прежнюю позицию");
+        w.Actions.Undo(vault.Return(inV, w.Files, detach: true).Id);
+        T.Ok(w.Repo.Load(q.Id)!.Items.Count(i => i.Id == idB) == 1, "повторный цикл не плодит дубли");
     }
 }
