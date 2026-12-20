@@ -54,6 +54,11 @@ namespace FolderPopup.Domain
 
         public PopupItem? Find(string itemId) => _items.FirstOrDefault(i => i.Id == itemId);
 
+        /// <summary>Предел числа элементов в одном попапе (больше не помещается ни в сетку, ни в разумный список).</summary>
+        public const int MaxItems = 500;
+
+        public bool Contains(PopupItem item) => _items.Any(i => i.IsSameReferenceAs(item));
+
         /// <summary>Добавляет элемент; если такая же ссылка уже есть — возвращает существующую.</summary>
         public PopupItem Add(PopupItem item)
         {

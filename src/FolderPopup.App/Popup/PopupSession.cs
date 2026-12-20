@@ -46,6 +46,10 @@ public sealed class PopupSession
     public List<Entry> Entries { get; private set; } = new();
     public bool CanGoBack => _back.Count > 0;
 
+    /// <summary>В реальной папке показываем не больше стольких записей: больше не нужно и тормозит окно.</summary>
+    public const int MaxFolderEntries = 500;
+    public bool Truncated { get; private set; }
+
     public PopupSession(AppServices s, Popup popup) { _s = s; Popup = popup; PopupId = popup.Id; Build(); }
 
     public string Title
@@ -79,7 +83,7 @@ public sealed class PopupSession
         if (Folder == null)
             Entries = Popup.Items.Select(i => new Entry { Name = i.Name, Item = i, IsDir = i.Kind == ItemKind.Folder }).ToList();
         else
-            Entries = ListDir(Folder).Where(p => !Popup.IsHidden(p)).Select(p =>
+            Entries = ListDir(Folder).Where(p => !Popup.IsHidden(p)).Take(MaxFolderEntries + 1).Select(p =>
             {
                 bool dir = Directory.Exists(p);
                 return new Entry
@@ -88,6 +92,9 @@ public sealed class PopupSession
                     FullPath = p, IsDir = dir
                 };
             }).ToList();
+
+        Truncated = Folder != null && Entries.Count > MaxFolderEntries;
+        if (Truncated) Entries.RemoveRange(MaxFolderEntries, Entries.Count - MaxFolderEntries);
     }
 
     /// <summary>Содержимое реальной папки без скрытых файлов.</summary>

@@ -284,6 +284,25 @@ static class Program
 
     static void Launch()
     {
+        T.Section("Предел числа элементов");
+        {
+            var wl = new World();
+            var pl = wl.Popups.Create("Много");
+            var il = new ItemService(wl.Popups, new DirectResolver(), new FileLinkStore(Path.Combine(wl.Data, "Popups")));
+            var many = new List<string>();
+            for (int k = 0; k < Popup.MaxItems + 3; k++)
+            {
+                var ff = Path.Combine(wl.Files, "f" + k + ".txt"); File.WriteAllText(ff, "x"); many.Add(ff);
+            }
+            var rl = il.Add(pl.Id, many);
+            T.Ok(rl.Added.Count == Popup.MaxItems, "добавлено ровно предел: " + rl.Added.Count);
+            T.Ok(rl.Failed.Count == 3, "сверх предела три отказа");
+            T.Ok(wl.Popups.LoadAll().Popups.First(x => x.Id == pl.Id).Items.Count == Popup.MaxItems, "в файле тоже предел");
+            // уже имеющийся элемент принимается и при полном попапе
+            var again = il.Add(pl.Id, new[] { many[0] });
+            T.Ok(again.Failed.Count == 0 && again.Added.Count == 1, "повтор существующей ссылки не считается превышением");
+        }
+
         T.Section("Запуск и подпись");
         var root = NewTemp();
         var repo = new JsonPopupRepository(Path.Combine(root, "P"), new HmacSigner(Path.Combine(root, ".key")));

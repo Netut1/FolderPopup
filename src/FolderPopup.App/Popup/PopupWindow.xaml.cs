@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -25,6 +26,9 @@ public partial class PopupWindow : Window
     readonly int? _cursorX, _cursorY;
     readonly Dictionary<string, System.Windows.Controls.Image> _imgById = new();
     int _page;
+    readonly List<CellBorder> _cells = new();                 // ячейки текущей страницы
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Windows.Media.Imaging.BitmapSource> _iconCache = new();
+    bool _kbdMode;                                              // последний ввод был с клавиатуры: показываем рамку фокуса
     volatile int _loadId;                    // отменяет устаревшую загрузку иконок
     bool _busy, _closed, _pinned;
 
@@ -60,6 +64,12 @@ public partial class PopupWindow : Window
         BackBtn.ToolTip = L.T("Назад");
         OpenBtn.ToolTip = L.T("Открыть в Проводнике");
         PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
+
+        AutomationProperties.SetName(BackBtn, L.T("Назад"));
+        AutomationProperties.SetName(OpenBtn, L.T("Открыть в Проводнике"));
+        AutomationProperties.SetName(PinBtn, L.T("Не закрывать окно"));
+        PreviewKeyDown += (_, _) => _kbdMode = true;
+        PreviewMouseDown += (_, _) => _kbdMode = false;
 
         Deactivated += (_, _) => { if (!_busy && !_pinned) CloseSafe(); };
         Closing += (_, _) => _closed = true;   // после начала закрытия повторный Close() вызывает исключение
@@ -122,6 +132,7 @@ public partial class PopupWindow : Window
         Activate();
         NativeApp.SetForegroundWindow(new WindowInteropHelper(this).Handle);
 
+        PrefetchIcons();
         EnsureIcons();
         RefreshShortcutIcon();
     }
@@ -137,7 +148,8 @@ public partial class PopupWindow : Window
 
     void SyncHeader()
     {
-        FolderTitle.Text = _session.Title;
+        FolderTitle.Text = _session.Title + (_session.Truncated ? "  (" + L.F("первые {0}", PopupSession.MaxFolderEntries) + ")" : "");
+        AutomationProperties.SetName(Cells, FolderTitle.Text);
         BackBtn.Visibility = _session.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -152,6 +164,7 @@ public partial class PopupWindow : Window
         _page = p;
 
         Cells.Children.Clear();
+        _cells.Clear();
         _imgById.Clear();
         var live = new List<(string path, System.Windows.Controls.Image img)>();
         foreach (var en in Entries.Skip(_page * PageSize).Take(PageSize))
@@ -159,14 +172,17 @@ public partial class PopupWindow : Window
             var img = new System.Windows.Controls.Image { Width = 48, Height = 48, Margin = new Thickness(0, 0, 0, 6) };
             if (en.Item != null)
             {
-                img.Source = IconService.LoadPng(IconService.IconPath(_session.PopupId, en.Item.Id));   // наша собственная иконка
+                img.Source = CachedIcon(en.Item.Id);   // наша собственная иконка (из кэша, который заполняется в фоне)
                 _imgById[en.Item.Id] = img;
             }
             else live.Add((en.FullPath, img));                         // содержимое реальной папки: иконки у Windows
-            Cells.Children.Add(MakeCell(en, img));
+            var cellUi = MakeCell(en, img);
+            _cells.Add(cellUi);
+            Cells.Children.Add(cellUi);
         }
 
         Dots.Children.Clear();
+        AutomationProperties.SetName(Dots, L.F("Страница {0} из {1}", _page + 1, pages));
         if (pages > 1)
             for (int i = 0; i < pages; i++)
                 Dots.Children.Add(new System.Windows.Shapes.Ellipse
@@ -206,7 +222,7 @@ public partial class PopupWindow : Window
     void SetIcon(System.Windows.Controls.Image img, System.Windows.Media.Imaging.BitmapSource? bmp, int id) =>
         Dispatcher.InvokeAsync(() => { if (id == _loadId) img.Source = bmp; });
 
-    UIElement MakeCell(Entry en, System.Windows.Controls.Image img)
+    CellBorder MakeCell(Entry en, System.Windows.Controls.Image img)
     {
         bool missing = _session.IsMissing(en);
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -218,15 +234,23 @@ public partial class PopupWindow : Window
             Margin = new Thickness(4, 0, 4, 0)
         });
         var hover = new SolidColorBrush(_light ? Color.FromArgb(40, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
-        var cell = new Border
+        var ring = new SolidColorBrush(Color.FromArgb(200, _fgColor.R, _fgColor.G, _fgColor.B));
+        var cell = new CellBorder
         {
             Width = 92, Height = 100, CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
+            Focusable = true, FocusVisualStyle = null,
+            Activate = () => OnClick(en),
             Background = Brushes.Transparent, Child = panel, Cursor = Cursors.Hand,
             Opacity = missing ? 0.45 : 1,
             ToolTip = missing ? L.T("Не найдено") : null,
             ContextMenu = BuildMenu(en),
             AllowDrop = true
         };
+        AutomationProperties.SetName(cell, en.Name);
+        if (missing) AutomationProperties.SetHelpText(cell, L.T("Не найдено"));
+        cell.GotKeyboardFocus += (_, _) => { if (_kbdMode) cell.BorderBrush = ring; };
+        cell.LostKeyboardFocus += (_, _) => cell.BorderBrush = Brushes.Transparent;
         cell.MouseEnter += (_, _) => { if (_hintCell != cell) cell.Background = hover; };
         cell.MouseLeave += (_, _) => { if (_hintCell != cell) cell.Background = Brushes.Transparent; };
 
@@ -375,12 +399,39 @@ public partial class PopupWindow : Window
 
     // ---------- иконки в фоне ----------
 
+    // Иконки элементов читаются с диска один раз и кэшируются; при открытии кэш заполняется в фоне,
+    // чтобы перелистывание страниц не читало файлы в потоке интерфейса
+    System.Windows.Media.Imaging.BitmapSource? CachedIcon(string itemId)
+    {
+        if (_iconCache.TryGetValue(itemId, out var hit)) return hit;
+        var bmp = IconService.LoadPng(IconService.IconPath(_session.PopupId, itemId));
+        if (bmp != null) _iconCache[itemId] = bmp;
+        return bmp;
+    }
+
+    void PrefetchIcons()
+    {
+        var ids = _session.Popup.Items.Select(i => i.Id).Where(id => !_iconCache.ContainsKey(id)).ToList();
+        if (ids.Count == 0) return;
+        var popupId = _session.PopupId;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            foreach (var id in ids)
+            {
+                if (_closed) return;
+                var bmp = IconService.LoadPng(IconService.IconPath(popupId, id));   // замороженное изображение можно передавать между потоками
+                if (bmp != null) _iconCache[id] = bmp;
+            }
+        });
+    }
+
     // Для элементов без иконки повторяем попытки (до 8 секунд, пока попап открыт)
     void EnsureIcons() =>
         _session.EnsureIcons(it => Dispatcher.InvokeAsync(() =>
         {
             if (_closed) return;
-            if (_imgById.TryGetValue(it.Id, out var img)) img.Source = IconService.LoadPng(IconService.IconPath(_session.PopupId, it.Id));
+            _iconCache.TryRemove(it.Id, out _);   // иконка только что создана или обновлена
+            if (_imgById.TryGetValue(it.Id, out var img)) img.Source = CachedIcon(it.Id);
             RefreshShortcutIcon();
         }), () => _closed);
 
@@ -389,11 +440,69 @@ public partial class PopupWindow : Window
 
     // ---------- клавиши и колесо ----------
 
+    int FocusedIndex() => Keyboard.FocusedElement is CellBorder c ? _cells.IndexOf(c) : -1;
+
+    void FocusCell(int index)
+    {
+        if (_cells.Count == 0) return;
+        _kbdMode = true;
+        var c = _cells[Math.Clamp(index, 0, _cells.Count - 1)];
+        c.Focus();
+        Keyboard.Focus(c);
+    }
+
+    // На другую страницу и фокус на ячейку (last: на последнюю)
+    void FlipTo(int page, bool last = false)
+    {
+        int before = _page;
+        ShowPage(page);
+        if (_page != before || _cells.Count > 0) FocusCell(last ? _cells.Count - 1 : 0);
+    }
+
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        int pages = Math.Max(1, (Entries.Count + PageSize - 1) / PageSize);
+        int i = FocusedIndex();
+        bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        e.Handled = true;
+
         if (e.Key == Key.Escape) { if (_session.CanGoBack) GoBack(); else CloseSafe(); }
-        else if (e.Key == Key.Right) ShowPage(_page + 1);
-        else if (e.Key == Key.Left) ShowPage(_page - 1);
+        else if ((alt && e.Key == Key.Left) || e.Key == Key.Back) GoBack();
+        else if (e.Key == Key.PageDown) FlipTo(_page + 1);
+        else if (e.Key == Key.PageUp) FlipTo(_page - 1);
+        else if (e.Key == Key.Home) FocusCell(0);
+        else if (e.Key == Key.End) FocusCell(_cells.Count - 1);
+        else if (e.Key == Key.Right)
+        {
+            if (i < 0) FocusCell(0);
+            else if (i + 1 < _cells.Count) FocusCell(i + 1);
+            else if (_page + 1 < pages) FlipTo(_page + 1);
+        }
+        else if (e.Key == Key.Left)
+        {
+            if (i < 0) FocusCell(0);
+            else if (i > 0) FocusCell(i - 1);
+            else if (_page > 0) FlipTo(_page - 1, last: true);
+        }
+        else if (e.Key == Key.Down)
+        {
+            if (i < 0) FocusCell(0);
+            else if (i + Cols < _cells.Count) FocusCell(i + Cols);
+        }
+        else if (e.Key == Key.Up)
+        {
+            if (i < 0) FocusCell(0);
+            else if (i - Cols >= 0) FocusCell(i - Cols);
+        }
+        else if ((e.Key == Key.Enter || e.Key == Key.Space) && i >= 0 && !(Keyboard.FocusedElement is Button))
+            OnClick(Entries[_page * PageSize + i]);
+        else if (e.Key == Key.F2 && i >= 0)
+        {
+            var en = Entries[_page * PageSize + i];
+            if (en.Item != null) RenameItem(en.Item); else RenamePath(en);
+        }
+        else e.Handled = false;
     }
 
     void Window_MouseWheel(object sender, MouseWheelEventArgs e) =>

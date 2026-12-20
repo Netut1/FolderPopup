@@ -50,11 +50,24 @@ namespace FolderPopup.Application
                     copied.Add(r);
                 }
                 // одно сохранение на всю пачку
+                var rejected = new List<ResolvedItem>();
                 _popups.Update(popupId, p =>
                 {
                     res.Added.Clear();
-                    foreach (var r in resolved) res.Added.Add(p.Add(r.Item));
+                    rejected.Clear();
+                    foreach (var r in resolved)
+                    {
+                        // сверх предела не добавляем, но уже имеющуюся ссылку принимаем как есть
+                        if (!p.Contains(r.Item) && p.Items.Count >= Popup.MaxItems) { rejected.Add(r); continue; }
+                        res.Added.Add(p.Add(r.Item));
+                    }
                 });
+                foreach (var r in rejected)
+                {
+                    res.Failed.Add(r.Item.Name + " (лимит " + Popup.MaxItems + " элементов)");
+                    if (r.LinkSource != null) { try { _links.Delete(popupId, r.Item.Target); } catch { } }
+                    copied.Remove(r);
+                }
             }
             catch
             {
