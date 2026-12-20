@@ -157,6 +157,28 @@ public sealed class IconService
         });
     }
 
+    /// <summary>Пересоздаёт иконку заново поверх старой. Старая заменяется, только если новая получилась.</summary>
+    public bool Regenerate(Popup p, PopupItem it)
+    {
+        var src = SourceFor(p, it);
+        if (src == null) return false;
+        var bmp = ShellIcon(src, 128);
+        if (bmp == null) return false;
+        try
+        {
+            Directory.CreateDirectory(IconsDir(p.Id));
+            WritePng(bmp, IconPath(p.Id, it.Id));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    public void MarkCurrent(string popupId)
+    {
+        try { Directory.CreateDirectory(IconsDir(popupId)); File.WriteAllText(Path.Combine(IconsDir(popupId), ".rev"), IconsRev); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public void Delete(string popupId, string itemId)
     {
         try { File.Delete(IconPath(popupId, itemId)); } catch (IOException) { } catch (UnauthorizedAccessException) { }

@@ -45,6 +45,7 @@ public partial class App : System.Windows.Application
         _host = new HostCoordinator(this);
         _channel.StartServer(c => Dispatcher.BeginInvoke(new Action(() => _host!.Handle(c))));
         _host.Handle(cmd);
+        DataMigration.RunInBackground(AppServices.Instance);   // после обновления один раз приводит данные к новому формату
     }
 
     protected override void OnExit(ExitEventArgs e)

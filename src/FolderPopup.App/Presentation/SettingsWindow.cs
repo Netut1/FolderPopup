@@ -45,7 +45,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        VersionText.Text = "Folder Popup " + UpdateFlow.Current + "  (" + L.T("сборка") + " 3.5)";   // по этой метке видно, какой архив собран
+        VersionText.Text = "Folder Popup " + UpdateFlow.Current + "  (" + L.T("сборка") + " " + DataMigration.BuildTag + ")";   // по этой метке видно, какой архив собран
         UninstallHint.Text = FindUninstaller() != null
             ? L.T("Откроется программа удаления Windows.")
             : L.T("Это портативная копия: будут удалены ярлыки попапов и данные программы. Сам файл программы удалите вручную.");
