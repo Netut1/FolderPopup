@@ -44,6 +44,44 @@ namespace FolderPopup.Infrastructure.Windows
             return JsonPopupRepository.IsValidId(id) && _popupExists(id);
         }
 
+        /// <summary>
+        /// После установки или обновления: все наши ярлыки с «--open …» (в том числе версии 1.x с путём к папке и от удалённой копии программы)
+        /// привязываются к этой программе. resolve по тексту после «--open» возвращает попап (либо null — ярлык не трогаем).
+        /// Закреплённые на панели задач копии не переписываем. Возвращает число перепривязанных ярлыков.
+        /// </summary>
+        public int RepairAll(Func<string, Popup?> resolve, Func<Popup, string> icon, ISet<string>? covered)
+        {
+            int n = 0;
+            foreach (var dir in _desktopDirs)
+            {
+                List<string> files;
+                try { files = new List<string>(Directory.EnumerateFiles(dir, "*.lnk")); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+
+                foreach (var lnk in files)
+                {
+                    try
+                    {
+                        var d = ShellLink.Read(lnk);
+                        if (d == null || !d.Arguments.StartsWith("--open", StringComparison.Ordinal)) continue;
+                        if (!IsOurs(lnk)) continue;
+                        var arg = d.Arguments.Substring(6).Trim().Trim('"');
+                        var p = resolve(arg);
+                        if (p == null) continue;
+                        ShellLink.Write(lnk, new ShellLinkData
+                        {
+                            Target = _exePath, Arguments = "--open " + p.Id,
+                            IconPath = icon(p), IconIndex = 0, Description = Marker + p.Id
+                        });
+                        ShellLink.NotifyChanged(lnk, dir);
+                        n++; covered?.Add(p.Id);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
+                }
+            }
+            return n;
+        }
+
         public bool NameBusy(string name)
         {
             var lnk = Path.Combine(Desktop, name + ".lnk");

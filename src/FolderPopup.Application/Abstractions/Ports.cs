@@ -118,6 +118,8 @@ namespace FolderPopup.Application
         void Delete(Popup popup);
         /// <summary>Удаляет все наши ярлыки (для удаления программы), в том числе от версии 1.x.</summary>
         void DeleteAllOurs();
+        /// <summary>Привязывает наши старые ярлыки («--open …») к этой программе; см. реализацию.</summary>
+        int RepairAll(Func<string, Popup?> resolve, Func<Popup, string> icon, ISet<string>? covered);
     }
 
     /// <summary>Что получилось из перетащенного пути.</summary>

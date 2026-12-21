@@ -20,10 +20,11 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, ex) => { LogError(ex.Exception); ex.Handled = true; };
 
         var cmd = HostCommand.Parse(e.Args);
-        if (cmd.Action == HostAction.OpenPopup && MonitorHelper.TryGetCursor(out var cx, out var cy))
+        if (cmd.Action is HostAction.OpenPopup or HostAction.OpenLegacy && MonitorHelper.TryGetCursor(out var cx, out var cy))
         { cmd.CursorX = cx; cmd.CursorY = cy; }   // курсор запоминаем сразу: пока процесс стартует, мышь может уйти
 
-        if (cmd.Action == HostAction.Cleanup) { RunCleanup(); Shutdown(); return; }
+        if (cmd.Action == HostAction.Cleanup) { RunCleanup(cmd.Purge); Shutdown(); return; }
+        if (cmd.Action == HostAction.Configure) { RunConfigure(cmd); Shutdown(); return; }
 
         _channel = InstanceChannel.Acquire();
         if (!_channel.IsHost)
@@ -57,7 +58,7 @@ public partial class App : System.Windows.Application
 
     // Деинсталляция: останавливаем работающую программу, убираем ярлыки попапов и данные программы.
     // Папка с перенесёнными файлами не трогается никогда.
-    static void RunCleanup()
+    static void RunCleanup(bool purge)
     {
         if (!InstanceChannel.Acquire().IsHost)
         {
@@ -72,13 +73,32 @@ public partial class App : System.Windows.Application
             shortcuts.DeleteAllOurs();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
-        try { Directory.Delete(Config.Dir, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try { FolderPopup.Infrastructure.Windows.Autostart.Set(false, AppServices.ExePath); } catch { }
+        // Данные программы стираются только по явному выбору пользователя (--purge); папка с перенесёнными файлами не трогается никогда
+        if (purge)
+            try { Directory.Delete(Config.Dir, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    // Установщик: язык, автозапуск и что делать со старыми данными. Данные не удаляются, а только копируются или откладываются в копию.
+    static void RunConfigure(HostCommand c)
+    {
+        try
+        {
+            if (!InstanceChannel.Acquire().IsHost) { InstanceChannel.Send(new HostCommand { Action = HostAction.Quit }, 3000); InstanceChannel.WaitUntilFree(8000); }
+            FolderPopup.Infrastructure.DataBackup.Run(Config.Dir, c.DataMode, DateTime.Now);
+            if (c.Lang.Length > 0) { AppSettings.Current.Language = c.Lang; AppSettings.Current.Save(); }
+            if (c.Autostart is bool on) FolderPopup.Infrastructure.Windows.Autostart.Set(on, AppServices.ExePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LogError(ex); }
     }
 
     // После установки или обновления: привязываем существующие ярлыки к этой программе
     static void RunRepair()
     {
         var s = AppServices.Instance;
+        var covered = new System.Collections.Generic.HashSet<string>();
+        try { s.RepairShortcuts(covered); }   // в том числе ярлыки версии 1.x (--open путь) и от удалённой копии программы
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LogError(ex); }
         foreach (var p in s.Popups.LoadAll().Popups)
         {
             try

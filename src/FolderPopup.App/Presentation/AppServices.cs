@@ -56,7 +56,10 @@ public sealed class AppServices
     public static string VaultRoot()
     {
         var r = AppSettings.Current.VaultRoot;
-        return r.Length > 0 ? r : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "FolderPopup");
+        if (r.Length > 0) return r;
+        // портативная копия держит файлы рядом с собой (не внутри Data, чтобы очистка данных их не задела)
+        return Config.Portable ? Path.Combine(Config.ExeDir, "Files")
+                               : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "FolderPopup");
     }
 
     /// <summary>Что реально запускать/открывать: копия ярлыка внутри данных попапа, идентификатор «Пуск» или путь.</summary>
@@ -93,6 +96,14 @@ public sealed class AppServices
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
     }
+
+    /// <summary>Привязывает старые ярлыки («--open …», в том числе версии 1.x с путём к папке) к этой программе.</summary>
+    public int RepairShortcuts(System.Collections.Generic.ISet<string>? covered = null) =>
+        Shortcuts.RepairAll(arg =>
+        {
+            var p = FolderPopup.Infrastructure.JsonPopupRepository.IsValidId(arg) ? Repo.Load(arg) : null;
+            return p ?? (Directory.Exists(arg) ? LegacyImporter.ImportOne(this, arg) : null);
+        }, Icons.BuildDesktopIcon, covered);
 
     public void RefreshShortcutAsync(Popup popup) => Sta.Run(() => RefreshShortcut(popup));
 }

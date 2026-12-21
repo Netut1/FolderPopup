@@ -35,6 +35,7 @@ public sealed class HostCoordinator : IDisposable
             {
                 case HostAction.ShowMain: ShowMain(); break;
                 case HostAction.OpenPopup: OpenPopup(c); break;
+                case HostAction.OpenLegacy: OpenLegacy(c); break;
                 case HostAction.ShowProperties: if (c.Paths.Count > 0) HostActions.ShowProperties(c.Paths[0]); break;
                 case HostAction.Zip: if (c.Paths.Count > 0) HostActions.Pack(false, c.Paths[0]); break;
                 case HostAction.Rar: if (c.Paths.Count > 0) HostActions.Pack(true, c.Paths[0]); break;
@@ -58,6 +59,19 @@ public sealed class HostCoordinator : IDisposable
         if (!_main.IsVisible) _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
+    }
+
+    // Ярлык версии 1.x («--open путь к папке»): папка превращается в попап, ярлык обновится при ближайшем «--repair»
+    void OpenLegacy(HostCommand c)
+    {
+        var popup = c.Paths.Count == 1 ? LegacyImporter.ImportOne(AppServices.Instance, c.Paths[0]) : null;
+        if (popup == null)
+        {
+            Dlg.Show(null, L.T("Попап не найден. Откройте Folder Popup и нажмите «Создать / обновить ярлыки»."), "Folder Popup");
+            return;
+        }
+        c.PopupId = popup.Id; c.Paths = new System.Collections.Generic.List<string>();
+        OpenPopup(c);
     }
 
     void OpenPopup(HostCommand c)

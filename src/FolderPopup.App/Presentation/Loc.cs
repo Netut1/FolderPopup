@@ -8,22 +8,33 @@ namespace FolderPopup.Presentation;
 // L.T("текст") — перевести строку, L.F("шаблон {0}", ...) — перевести шаблон и подставить значения.
 public static partial class L
 {
-    static bool? _en;
+    static string? _lang;
 
-    // Язык: настройка «auto» берёт язык интерфейса Windows (русский -> русский, остальные -> английский)
-    public static bool IsEn => _en ??= Resolve();
+    // Языки: ru, en, fr, de. Настройка «auto» берёт язык интерфейса Windows (ru, fr, de; остальные -> английский)
+    public static string Lang => _lang ??= Resolve();
+    public static readonly string[] Supported = { "ru", "en", "fr", "de" };
 
-    static bool Resolve()
+    static string Resolve()
     {
         var l = AppSettings.Current.Language;
-        if (l == "en") return true;
-        if (l == "ru") return false;
-        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ru";
+        if (Array.IndexOf(Supported, l) >= 0) return l;
+        var sys = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        return Array.IndexOf(Supported, sys) >= 0 ? sys : "en";
     }
 
-    public static void Reload() => _en = null;
+    public static void Reload() => _lang = null;
 
-    public static string T(string ru) => IsEn && (En.TryGetValue(ru, out var en) || EnMore.TryGetValue(ru, out en)) ? en : ru;
+    // Русский текст — ключ. Английский берётся из En/EnMore, французский и немецкий ищутся по английскому тексту;
+    // если перевода нет, показывается английский (а при его отсутствии русский).
+    public static string T(string ru)
+    {
+        var lang = Lang;
+        if (lang == "ru") return ru;
+        if (!En.TryGetValue(ru, out var en) && !EnMore.TryGetValue(ru, out en)) return ru;
+        if (lang == "fr" && Fr.TryGetValue(en, out var fr)) return fr;
+        if (lang == "de" && De.TryGetValue(en, out var de)) return de;
+        return en;
+    }
 
     public static string F(string ru, params object[] args)
     {

@@ -45,16 +45,16 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        VersionText.Text = "Folder Popup " + UpdateFlow.Current + "  (" + L.T("сборка") + " " + DataMigration.BuildTag + ")";   // по этой метке видно, какой архив собран
+        VersionText.Text = "Folder Popup " + UpdateFlow.Current + (Config.Portable ? "  (portable)" : "");
         UninstallHint.Text = FindUninstaller() != null
             ? L.T("Откроется программа удаления Windows.")
             : L.T("Это портативная копия: будут удалены ярлыки попапов и данные программы. Сам файл программы удалите вручную.");
         BuiltinHint.Text = L.T("Встроенный пресет изменить нельзя. Нажмите «+», чтобы создать свою копию.");
         SectionTitle.Text = L.T("Основные");
 
-        foreach (var (id, text) in new[] { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English") })
+        foreach (var (id, text) in new[] { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch") })
             LangBox.Items.Add(new ComboBoxItem { Content = text, Tag = id });
-        LangBox.SelectedIndex = Math.Max(0, new[] { "auto", "ru", "en" }.ToList().IndexOf(AppSettings.Current.Language));
+        LangBox.SelectedIndex = Math.Max(0, new[] { "auto", "ru", "en", "fr", "de" }.ToList().IndexOf(AppSettings.Current.Language));
 
         AutostartBox.IsChecked = FolderPopup.Infrastructure.Windows.Autostart.IsEnabled();
         AutostartHint.Text = L.T("Программа тихо работает в трее: попапы открываются мгновенно.");

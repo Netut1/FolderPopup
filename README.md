@@ -1,90 +1,97 @@
-# Folder Popup 2.0 — рефакторинг, этапы 1–2 (ядро и слой Windows)
+# Folder Popup
 
-Этап 1: чистое ядро без WPF и Windows API, тестируется на любой ОС (76 проверок).
-Этап 2: слой Windows (COM/Shell/Authenticode). Он собирается, но на Windows ещё не запускался: проверьте у себя (см. ниже).
+**Android-style folders for your Windows desktop.** Group files, folders and apps into a popup: one icon on the desktop, a tidy grid when you click it.
 
-    src/FolderPopup.Domain          правила: Popup, PopupItem, PathKey, PopupName (без IO)
-    src/FolderPopup.Application     сценарии и порты: PopupService, ItemService, FileActionService, LaunchService, PathSafetyPolicy
-    src/FolderPopup.Infrastructure  реализации без Windows API: JsonPopupRepository, журнал, ManagedFileOperations, HmacSigner
-    src/FolderPopup.Infrastructure.Windows  оболочка Windows: IShellLink, «Пуск» (AppsFolder), иконки, мониторы/DPI, запуск, обновления
-    tests/FolderPopup.Tests         консольный раннер (без NuGet): dotnet run --project tests/FolderPopup.Tests
+[Русская версия](README.ru.md) · [Releases](https://github.com/Netut1/FolderPopup/releases) · [Developer notes](DEVELOPMENT.md)
 
-Зависимости: Infrastructure(.Windows) -> Application -> Domain. Обратных нет.
+<!-- Add screenshots here: docs/popup.png, docs/main-window.png -->
 
-## Слой Windows (этап 2)
-- Ярлыки рабочего стола: IShellLink (COM), метка владельца `FolderPopup:<id>` в описании. Чужие .lnk не перезаписываются, закреплённые на панели задач копии не трогаются.
-- «Пуск»: перебор shell:AppsFolder в STA-потоке с таймаутом (без PowerShell). Иконки: IShellItemImageFactory в отдельном потоке с таймаутом и повторами; HBITMAP в SafeHandle.
-- Мониторы: рабочая область и DPI монитора под курсором (раньше учитывался только основной).
-- SystemPaths: список защищённых мест (Windows, Program Files, ProgramData, профиль, «Рабочий стол», «Документы», «Загрузки» и т.д.).
-- Запуск: ShellExecute; аргументы и рабочая папка только у программ; управляющие символы отклоняются.
-- Обновления: GitHub API, SHA-256 из релиза обязателен, только https://github.com, личная папка со случайным именем, Authenticode (WinVerifyTrust): неверная подпись = отказ, подписи нет = можно только при совпавшем SHA-256. Автозапуска нет.
-- LegacyCleanup: убирает остаток реестрового приёма версии 1.x из меню Проводника. В версии 2 закрепление на панель задач через реестр удалено.
+## Features
 
-Что проверить на Windows: `dotnet build FolderPopup.slnx`, `dotnet run --project tests/FolderPopup.Tests`. Реальное поведение COM, иконок, мониторов и подписи я на Linux проверить не мог.
+- **Popups on the desktop.** Every popup is a shortcut on your desktop. Click it and a grid of icons opens next to the cursor, on the right monitor and at the right scaling.
+- **Anything inside:** files, folders, programs, shortcuts and apps from the Start menu. A real folder can be shown inside a popup too, with navigation up and down.
+- **Drag and drop** from the desktop and Explorer onto a popup. Files dragged from the desktop can be *moved* into the popup's own folder, so the desktop stays clean (hold **Shift** to leave them where they are).
+- **Safe by design.** By default a popup only stores *links*. Moving or renaming real files is always a deliberate action, goes through a journal and can be undone (tray menu → "Undo last action"). Nothing is deleted: "delete" moves things to the program's own trash. System folders (Windows, Program Files, drive roots…) are protected.
+- **Return to desktop** at any time: files go back where they were and the entry disappears from the popup (and comes back if you undo).
+- **Runs quietly in the tray** as a single background process, so popups open instantly.
+- **Themes and colours:** light, dark, your own presets, background images or gradients, font and icon colours. All context menus follow the same style.
+- **Keyboard and accessibility:** arrows, Home/End, PageUp/PageDown, Enter/Space, F2 to rename, the Menu key for the context menu, Backspace to go up, Esc to close. Items are exposed to screen readers (Narrator).
+- **Languages:** English, Français, Deutsch, Русский (or automatic, following Windows).
+- **Updates from GitHub** with a mandatory SHA-256 check of the installer (and a signature check when the installer is signed). The program never starts an installer on its own.
+- **Portable mode** for a USB drive.
 
-## Данные
-- popup.json совместим со старым форматом (Id/Name/Version/Items/Hidden/Aliases, Kind строкой). Добавлено поле Revision.
-- Запись: блокировка между процессами -> проверка Revision -> временный файл с уникальным именем -> File.Replace с .bak.
-- Битый файл: копия в popup.json.corrupt-*, данные из .bak, пользователю возвращается список проблем.
-- Подпись popup.json (HMAC-SHA256): замечает правку вне программы. От вредоносной программы того же пользователя не защищает.
+## Requirements
 
-## Оригиналы на диске
-Только через FileActionService: проверка пути (PathSafetyPolicy) -> операция -> журнал -> Undo.
-Переименование и перемещение обновляют ссылки во всех попапах (элементы, скрытые, свои названия).
-Удаления навсегда нет: «удалить» = в корзину программы, Undo возвращает.
+- Windows 10 (1607 or newer) or Windows 11, x64 or x86
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0/runtime) (the installer will tell you if it is missing)
 
-## Следующие этапы
-2. (сделано, см. выше) Infrastructure.Windows.
-3. Фоновый процесс (трей) + named pipe, ручная композиция (без DI-контейнера), MVVM, окна на ViewModel, единый стиль меню (TextBox, системное меню, трей).
-4. UX: клавиатура и UI Automation в попапе, асинхронные размеры/иконки, лимит 300 с индикатором.
-5. Инсталлятор, ReadyToRun, миграция 1.x -> 2.0, финальный аудит.
+## Install
 
+1. Download `FolderPopup-Setup-<version>.exe` from the [latest release](https://github.com/Netut1/FolderPopup/releases/latest) and run it.
+2. Choose the language, whether to install for you only (default) or for all users, the folder, autostart and shortcuts.
+3. If an earlier version left data behind, the installer asks what to do with it: keep and update (default), keep with a backup copy, or start fresh. Nothing is ever deleted.
 
-## Этап 3: приложение (src/FolderPopup.App)
+Everything the installer asks can also be given on the command line:
 
-Что внутри:
-- **Резидентный процесс в трее.** Первый запуск становится хостом (мьютекс + именованный канал только для текущего пользователя). Ярлык попапа запускает `FolderPopup.exe --open <id>`: если хост уже работает, команда уходит ему и процесс завершается. Повторный щелчок по ярлыку закрывает открытый попап. Закрытие главного окна программу не завершает, выход через меню трея.
-- **Меню трея**: открыть программу, настройки, отменить последнее действие, выход. Меню полей ввода и системное меню окна в том же стиле.
-- **Главное окно** (дерево попапов, боковая панель, обновление) на сервисах ядра: создание, переименование (папка с файлами переименовывается вместе с попапом), удаление (папка с файлами не удаляется никогда; предлагается вернуть файлы на рабочий стол), «мягкое» удаление, добавление, переименование элементов с флажком «и на диске», возврат на рабочий стол.
-- **Папка с перенесёнными файлами**: `%USERPROFILE%\FolderPopup\<название попапа>\`. Туда уходят только файлы и папки, лежащие прямо на рабочем столе пользователя. Shift при перетаскивании оставляет на месте. Настройки: включить/выключить, сменить папку, открыть. Всё с журналом и отменой.
-- **Настройки**: автозапуск вместе с Windows, папка с файлами.
+```
+FolderPopup-Setup-1.3.0.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
+    /TASKS="autostart,startmenuicon,!desktopicon" /DATAMODE=backup
+```
 
-Что проверить на Windows (я это не мог запустить):
-1. `dotnet build FolderPopup.slnx`, `dotnet run --project tests/FolderPopup.Tests` (ожидается 101 ok).
-2. Запуск приложения: значок в трее, меню по правой кнопке, двойной щелчок открывает главное окно.
-3. Создать попап, добавить файлы, щёлкнуть по ярлыку на рабочем столе: попап открывается рядом с курсором; второй щелчок закрывает.
-4. Перетащить файл с рабочего стола на попап: диалог про папку (один раз), файл появляется в `%USERPROFILE%\FolderPopup\<попап>\`; через меню «Вернуть на рабочий стол» возвращается; значок в трее, «Отменить последнее действие».
-5. Второй монитор с другим масштабом: попап должен встать рядом с курсором, без смещения.
-6. Переименование элемента с флажком «и на диске», удаление попапа (папка с файлами остаётся).
+| Option | Meaning |
+|---|---|
+| `/ALLUSERS` or `/CURRENTUSER` | install for everyone or only for you |
+| `/DIR="…"` | installation folder |
+| `/LANG=english\|french\|german\|russian` | installer and program language |
+| `/TASKS="…"` | `autostart`, `startmenuicon`, `desktopicon` (prefix with `!` to turn off) |
+| `/DATAMODE=keep\|backup\|fresh` | what to do with data of an earlier install (default `keep`) |
 
-Не вошло в этап 3 (этап 4–5): импорт попапов версии 1.x, установщик (.iss), ReadyToRun, клавиатура/UIA, перевод через resx.
+Remove silently with `unins000.exe /VERYSILENT` (your popups and settings stay) or add `/PURGEDATA=1` to delete them too.
 
-### Исправления после первой проверки этапа 3
-- «Открыть расположение» в меню попапа: окно больше не падает при повторном закрытии (`InvalidOperationException`).
-- Приложения из «Пуск», выбранные в списке, добавляются в попап (раньше сообщалось `not-found`).
-- Иконки приложений Store (Terminal, PowerShell и т. п.): однотонная плитка с маленьким значком обрезается, значок увеличивается. Версия обработки иконок поднята до 4, существующие иконки пересоздаются при запуске.
-- «Вернуть на рабочий стол» (для элемента и для всего попапа) убирает элемент из попапа; чтобы вернуть файл в попап, перетащите его на попап. «Отменить последнее действие» в трее возвращает и файл, и запись на прежнее место (тестов теперь 101).
-- В настройках рядом с версией показывается метка сборки (сейчас «сборка 3.5»): по ней видно, какой архив запущен.
-- Иконки Store с полупрозрачной плиткой и тонкой рамкой (Terminal, Snipping Tool, 3D Viewer, Terraria): плитка и рамка убираются, остаётся значок обычного размера. Версия обработки иконок 5.
+### Portable version
 
-## Сборка 3.6: автообновление данных после обновления программы
+Download `FolderPopup-Portable-x64.zip` (or `x86`), unzip anywhere and run `FolderPopup.exe`. Data is kept in `Data` next to the program, files moved from the desktop in `Files`. The `portable.flag` file switches this mode on; delete it to go back to the normal layout.
 
-При первом запуске новой сборки программа в фоне один раз перезаписывает данные всех попапов в текущем формате
-(`popup.json` с новой схемой и подписью), пересоздаёт иконки элементов и ярлыков на рабочем столе.
-Отметка `%AppData%\FolderPopup\data.build` ставится только если всё прошло без сбоев, иначе попытка повторится при следующем запуске.
-Если источника иконки уже нет (приложение удалено), остаётся прежняя иконка. Оригиналы и папка `FolderPopup` в профиле не затрагиваются.
-Ожидается 101 ok. Метка в настройках: «сборка 3.6».
+## Using it
 
-## Этап 4 (сборка 4.0): клавиатура, доступность, пределы
+1. Run the program (it starts in the tray) and open the main window.
+2. **Create popup**, give it a name — a shortcut appears on the desktop.
+3. Add things with **Add files / Add folder / Add apps**, or drag them onto the popup.
+4. Click the desktop shortcut to open the popup. Right-click anything for more actions: open, run as administrator, open location, rename, properties, compress, remove from popup, return to desktop.
 
-- **Клавиатура в попапе:** стрелки двигают фокус по ячейкам (на краю страницы листают), Home/End, PageUp/PageDown, Enter и Пробел открывают,
-  F2 переименовывает, клавиша «Меню» или Shift+F10 открывает контекстное меню, Backspace и Alt+Left возвращают на уровень выше, Esc закрывает.
-  Tab переходит между кнопками и ячейками. Рамка фокуса показывается только при работе с клавиатуры.
-- **Доступность:** ячейки для программ экранного доступа это элементы списка с названием, состоянием «Не найдено» и действием «Нажать»;
-  у кнопок и номера страницы есть названия.
-- **Пределы:** в попапе не больше 500 элементов (лишние попадают в список «Не удалось добавить», копии ярлыков для них не остаются);
-  реальная папка внутри попапа показывает первые 500 записей, это видно в заголовке.
-- **Иконки:** при открытии попапа иконки читаются в фоне и кэшируются, перелистывание страниц не обращается к диску.
-- Ожидается 105 ok. Метка в настройках: «сборка 4.0». После запуска данные один раз пересобираются (см. сборку 3.6).
+Tray menu: open the main window, settings, **undo last action**, exit.
 
-Проверить: стрелки/Enter/F2/Меню в попапе, экранный диктор (Win+Ctrl+Enter), добавление более 500 файлов, открытие папки с сотнями файлов.
+### Where is my data?
+
+| What | Where |
+|---|---|
+| Popups, links, icons, settings, journal | `%AppData%\FolderPopup` |
+| Files moved from the desktop | `C:\Users\<you>\FolderPopup\<popup name>` (changeable in Settings) |
+| Popup shortcuts | your desktop |
+
+The program never deletes the folder with moved files, not even on uninstall. Uninstalling asks whether to keep or delete the data in `%AppData%\FolderPopup`.
+
+### Upgrading from version 1.x
+
+On first start the program offers to turn your old folders into popups (their contents are added as links, the folders stay untouched). The **Update popups** button does the same later and re-links old desktop shortcuts to the new program.
+
+## Security notes
+
+- `popup.json` is written atomically with a backup copy and a lock between processes, and is signed with a per-user key. If it was edited outside the program, launching programs from it requires confirmation first. (This protects against accidental or foreign edits, not against malware running as you.)
+- Changes to real files go through a path-safety policy and a journal; cross-drive moves are copy → verify → delete.
+- Updates: HTTPS from `github.com` only, SHA-256 from the release must match, otherwise the file is discarded.
+
+## Build from source
+
+```
+git clone https://github.com/Netut1/FolderPopup
+cd FolderPopup
+dotnet run --project tests\FolderPopup.Tests     # unit tests of the core
+powershell -ExecutionPolicy Bypass -File .\build-release.ps1 -SkipInstaller
+```
+
+The script publishes x64 and x86 single-file builds and the portable archives into `publish\`. To build the installer too, install [Inno Setup 6.3+](https://jrsoftware.org/isinfo.php) and run the script without `-SkipInstaller`. Details are in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/Netut1/FolderPopup/issues). If something goes wrong, `error.log` in `%AppData%\FolderPopup` helps a lot.

@@ -284,6 +284,45 @@ static class Program
 
     static void Launch()
     {
+        T.Section("Параметры установщика");
+        {
+            var cfg = HostCommand.Parse(new[] { "--configure", "--autostart", "on", "--lang", "fr", "--data", "backup" });
+            T.Ok(cfg.Action == HostAction.Configure && cfg.Autostart == true && cfg.Lang == "fr" && cfg.DataMode == "backup", "--configure разбирается");
+            var bad = HostCommand.Parse(new[] { "--configure", "--lang", "xx", "--data", "rm -rf", "--autostart", "maybe" });
+            T.Ok(bad.Lang == "" && bad.DataMode == "keep" && bad.Autostart == null, "неизвестные значения игнорируются");
+            T.Ok(HostCommand.Parse(new[] { "--cleanup" }).Purge == false, "--cleanup по умолчанию данные сохраняет");
+            T.Ok(HostCommand.Parse(new[] { "--cleanup", "--purge" }).Purge, "--cleanup --purge стирает данные");
+            var leg = HostCommand.Parse(new[] { "--open", @"C:\Users\a\Desktop\Папка" });
+            T.Ok(leg.Action == HostAction.OpenLegacy && leg.Paths.Count == 1, "ярлык версии 1.x с путём -> OpenLegacy");
+            T.Ok(HostCommand.Parse(new[] { "--open", "abc123" }).Action == HostAction.OpenPopup, "ярлык с номером -> OpenPopup");
+            T.Ok(HostCommand.Parse(new[] { "--open", "???" }).Action == HostAction.ShowMain, "мусор вместо номера -> главное окно");
+            T.Ok(HostCommand.Deserialize(new HostCommand { Action = HostAction.Configure }.Serialize()) == null, "Configure по каналу не принимается");
+            T.Ok(HostCommand.Deserialize(new HostCommand { Action = HostAction.OpenLegacy, Paths = { "нет пути" } }.Serialize()) == null, "OpenLegacy без пути отклоняется");
+            T.Ok(HostCommand.Parse(new[] { "--configure" }).IsOneShot && HostCommand.Parse(new[] { "--cleanup" }).IsOneShot, "служебные запуски выполняются в своём процессе");
+        }
+
+        T.Section("Копия данных при установке");
+        {
+            var wb = new World();
+            var dir = Path.Combine(wb.Data, "FolderPopup");
+            Directory.CreateDirectory(Path.Combine(dir, "Popups", "p1"));
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "Popups", "p1", "popup.json"), "data");
+            File.WriteAllText(Path.Combine(dir, "Popups", "p1", ".lock"), "");
+            var now = new DateTime(2026, 12, 20, 10, 0, 0);
+
+            T.Ok(DataBackup.Run(dir, "keep", now) == null && Directory.Exists(dir), "keep: ничего не происходит");
+            var b = DataBackup.Run(dir, "backup", now);
+            T.Ok(b != null && File.ReadAllText(Path.Combine(b!, "Popups", "p1", "popup.json")) == "data", "backup: данные скопированы");
+            T.Ok(!File.Exists(Path.Combine(b!, "Popups", "p1", ".lock")), "backup: служебный .lock не копируется");
+            T.Ok(File.Exists(Path.Combine(dir, "settings.json")), "backup: исходные данные остались");
+            var b2 = DataBackup.Run(dir, "backup", now);
+            T.Ok(b2 != null && b2 != b && Directory.Exists(b!), "повторная копия получает другое имя, прежняя цела");
+            var fr = DataBackup.Run(dir, "fresh", now);
+            T.Ok(fr != null && !Directory.Exists(dir) && File.Exists(Path.Combine(fr!, "settings.json")), "fresh: старые данные перенесены в копию, ничего не удалено");
+            T.Ok(DataBackup.Run(dir, "fresh", now) == null, "fresh без данных: ничего не делает");
+        }
+
         T.Section("Предел числа элементов");
         {
             var wl = new World();
@@ -347,7 +386,7 @@ static class Program
         T.Ok(HostCommand.Parse(new string[0]).Action == HostAction.ShowMain, "без аргументов → показать главное окно");
         var o = HostCommand.Parse(new[] { "--open", "ab12cd34", @"C:\a.txt", @"C:\b.txt" });
         T.Ok(o.Action == HostAction.OpenPopup && o.PopupId == "ab12cd34" && o.Paths.Count == 2, "--open с файлами");
-        T.Ok(HostCommand.Parse(new[] { "--open", @"C:\Old\Folder" }).Action == HostAction.ShowMain, "ярлык 1.x с путём → главное окно, не запуск");
+        T.Ok(HostCommand.Parse(new[] { "--open", @"C:\Old\Folder" }).Action == HostAction.OpenLegacy, "ярлык 1.x с путём → импорт папки");
         T.Ok(HostCommand.Parse(new[] { "--open", "../x" }).Action == HostAction.ShowMain, "неверный номер отвергнут");
         T.Ok(HostCommand.Parse(new[] { "--props" }).Action == HostAction.None, "--props без пути → ничего");
         T.Ok(HostCommand.Parse(new[] { "--pin-taskbar" }).Action == HostAction.None, "закрепление на панели задач больше не выполняется");

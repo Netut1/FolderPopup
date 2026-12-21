@@ -47,7 +47,7 @@ public static class UpdateFlow
 
     public static async Task<bool> InstallAsync(ReleaseInfo rel, Window owner)
     {
-        if (rel.InstallerUrl == null) { OpenPage(rel); return false; }
+        if (rel.InstallerUrl == null || Config.Portable) { OpenPage(rel); return false; }   // портативную копию заменяют вручную
 
         DownloadResult res;
         try

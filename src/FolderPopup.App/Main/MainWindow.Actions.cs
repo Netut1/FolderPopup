@@ -431,15 +431,40 @@ public partial class MainWindow
             : L.T("Не удалось обновить ярлыки: на рабочем столе уже есть другие ярлыки с такими именами:") + "\n" + string.Join(", ", busy));
     }
 
-    // «Обновить попапы»: возвращает скрытое внутри папок, пересоздаёт ярлыки. Импорт попапов версии 1.x выполняется при установке.
+    // При первом запуске после обновления с версии 1.x: предлагает превратить старые папки в попапы (спрашивает один раз)
+    void OfferImport()
+    {
+        if (!LegacyImporter.Pending) return;
+        var folders = LegacyImporter.Folders();
+        var r = Dlg.Show(this,
+            L.F("Найдены попапы из прошлой версии: {0}.\nСоздать из них новые попапы? Старые папки не изменятся: их содержимое добавится как ссылки.", folders.Count),
+            "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (r == MessageBoxResult.Yes)
+        {
+            LegacyImporter.Run(S, folders);
+            Reload();
+            Info(L.T("Готово. Проверьте новые попапы; старые папки можно удалить, когда убедитесь, что всё на месте."));
+        }
+        else LegacyImporter.MarkDone();
+    }
+
+    // «Обновить попапы»: привязывает ярлыки (в том числе от версии 1.x) к этой программе, возвращает скрытое внутри папок,
+    // создаёт недостающие ярлыки и предлагает импортировать старые папки
     void Import_Click(object sender, RoutedEventArgs e)
     {
         SetSidebar(false);
-        int restored = 0;
+        int restored = 0, rebound = 0, imported = 0;
         List<string> busy;
+        var oldFolders = LegacyImporter.Folders();
+        if (oldFolders.Count > 0 && Dlg.Show(this,
+                L.F("Найдены старые папки версии 1.x: {0}.\nСоздать из них попапы? Содержимое добавится как ссылки, сами папки не изменятся.", oldFolders.Count),
+                "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            imported = LegacyImporter.Run(S, oldFolders);
+
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
+            rebound = S.RepairShortcuts();
             foreach (var p in S.Popups.LoadAll().Popups.Where(x => x.Hidden.Count > 0))
             {
                 restored += p.Hidden.Count;
@@ -450,6 +475,8 @@ public partial class MainWindow
         finally { Mouse.OverrideCursor = null; }
         Reload();
         var msg = L.T("Готово.");
+        if (rebound > 0) msg += "\n" + L.F("Перепривязано ярлыков: {0}", rebound);
+        if (imported > 0) msg += "\n" + L.F("Импортировано старых папок: {0}", imported);
         if (restored > 0) msg += "\n" + L.F("Возвращено скрытых элементов: {0}", restored);
         if (busy.Count > 0) msg += "\n\n" + L.T("На рабочем столе уже есть чужие ярлыки с такими именами:") + "\n" + string.Join(", ", busy);
         Info(msg);

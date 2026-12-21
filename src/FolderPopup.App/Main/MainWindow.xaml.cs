@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { _reloadTimer.Stop(); _sbTimer.Stop(); _watcher?.Dispose(); };
         Loaded += async (_, _) =>
         {
-            try { await AutoCheckUpdatesAsync(); }
+            try { OfferImport(); await AutoCheckUpdatesAsync(); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); }   // проверка обновлений не должна ронять программу
         };
     }

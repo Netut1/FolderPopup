@@ -80,5 +80,9 @@ public static partial class L
         ["шаблон {0}"] = "template {0}",
         ["Готово. Файл вернулся на рабочий стол и убран из попапа. Чтобы вернуть его в попап, перетащите файл на попап. «Отменить последнее действие» в трее вернёт и файл, и запись."] = "Done. The file is back on the desktop and removed from the popup. Drag it onto the popup to put it back. “Undo last action” in the tray restores both the file and the entry.",
         ["сборка"] = "build",
-    };
+            ["Не закрывать окно"] = "Do not close the window",
+        ["Перепривязано ярлыков: {0}"] = "Shortcuts re-linked: {0}",
+        ["Страница {0} из {1}"] = "Page {0} of {1}",
+        ["первые {0}"] = "first {0}",
+};
 }
