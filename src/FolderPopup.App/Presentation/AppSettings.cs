@@ -14,7 +14,13 @@ public class AppSettings
     public string VaultRoot { get; set; } = "";         // пусто = %USERPROFILE%\FolderPopup
     public bool VaultNoticeShown { get; set; }          // окно с объяснением уже показывали
     public int VaultCrossVolumeLimitMb { get; set; } = 200;   // с другого диска переносим только файлы не больше этого
-    public string ThemeId { get; set; } = "auto";       // auto (по теме Windows) | dark | light | id своего пресета
+    public string ThemeId { get; set; } = "standard";   // standard | id своего пресета (старые значения auto/dark/light переносятся при первом запуске)
+    public string ThemeMode { get; set; } = "";         // auto (как в Windows) | light | dark; пусто = ещё не перенесено из версии 1.3
+    public string StyleId { get; set; } = "ours";       // ours | m3 | win11
+    public string AppImage { get; set; } = "";          // картинка на фон окон программы
+    public string PopupImageAll { get; set; } = "";     // картинка на фон всех попапов
+    public Dictionary<string, string> PopupImages { get; set; } = new();   // картинка на фон отдельного попапа (по Id попапа)
+    public bool ExplorerNew { get; set; }               // пункт «Создать → Попап» в меню проводника
     public string SkipVersion { get; set; } = "";       // версия, о которой пользователь скрыл уведомление
     public List<ThemePreset> Themes { get; set; } = new();   // свои пресеты оформления
 

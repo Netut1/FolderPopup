@@ -36,6 +36,7 @@ public sealed class HostCoordinator : IDisposable
                 case HostAction.ShowMain: ShowMain(); break;
                 case HostAction.OpenPopup: OpenPopup(c); break;
                 case HostAction.OpenLegacy: OpenLegacy(c); break;
+                case HostAction.NewPopup: NewPopup(); break;
                 case HostAction.ShowProperties: if (c.Paths.Count > 0) HostActions.ShowProperties(c.Paths[0]); break;
                 case HostAction.Zip: if (c.Paths.Count > 0) HostActions.Pack(false, c.Paths[0]); break;
                 case HostAction.Rar: if (c.Paths.Count > 0) HostActions.Pack(true, c.Paths[0]); break;
@@ -59,6 +60,19 @@ public sealed class HostCoordinator : IDisposable
         if (!_main.IsVisible) _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
+    }
+
+    // «Создать → Попап» в меню проводника: спрашиваем название, создаём попап и ярлык на рабочем столе
+    void NewPopup()
+    {
+        var s = AppServices.Instance;
+        var name = Prompt.Ask(null, L.T("Название попапа"));
+        if (name == null) return;
+        const string busy = "На рабочем столе уже есть другой ярлык с таким именем. Выберите другое название.";
+        if (s.Shortcuts.NameBusy(name.Trim())) { Dlg.Show(null, L.T(busy), "Folder Popup"); return; }
+        var p = s.Popups.Create(name);
+        if (!s.Shortcuts.Create(p, s.Icons.BuildDesktopIcon(p))) Dlg.Show(null, L.T(busy), "Folder Popup");
+        _main?.Reload(p.Id);
     }
 
     // Ярлык версии 1.x («--open путь к папке»): папка превращается в попап, ярлык обновится при ближайшем «--repair»

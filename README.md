@@ -14,9 +14,13 @@
 - **Safe by design.** By default a popup only stores *links*. Moving or renaming real files is always a deliberate action, goes through a journal and can be undone (tray menu → "Undo last action"). Nothing is deleted: "delete" moves things to the program's own trash. System folders (Windows, Program Files, drive roots…) are protected.
 - **Return to desktop** at any time: files go back where they were and the entry disappears from the popup (and comes back if you undo).
 - **Runs quietly in the tray** as a single background process, so popups open instantly.
-- **Themes and colours:** light, dark, your own presets, background images or gradients, font and icon colours. All context menus follow the same style.
+- **Styles:** three looks for the whole app: *Ours* (the original), *Material Design 3* and *Windows 11* (Mica/acrylic where the system supports it). A style changes shapes, borders, animations and window backgrounds, never the colours.
+- **Themes and colours:** light, dark or automatic, independent of the style. Your own presets (gradient or solid fill, font, text and icon colours) with a large palette. All context menus follow the same style.
+- **Background pictures:** one for the app, one shared by all popups, or one per popup, with a preview before applying.
+- **Explorer menu (optional):** *New → Popup* in the right-click menu on the desktop or in any folder.
+- **Built-in help** with mouse and keyboard controls (Settings → Help).
 - **Keyboard and accessibility:** arrows, Home/End, PageUp/PageDown, Enter/Space, F2 to rename, the Menu key for the context menu, Backspace to go up, Esc to close. Items are exposed to screen readers (Narrator).
-- **Languages:** English, Français, Deutsch, Русский (or automatic, following Windows).
+- **Languages:** English, Français, Deutsch, Русский, 中文（简体）(or automatic, following Windows) and, as a joke, a bureaucratic Soviet-style Russian.
 - **Updates from GitHub** with a mandatory SHA-256 check of the installer (and a signature check when the installer is signed). The program never starts an installer on its own.
 - **Portable mode** for a USB drive.
 
@@ -34,7 +38,7 @@
 Everything the installer asks can also be given on the command line:
 
 ```
-FolderPopup-Setup-1.3.0.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
+FolderPopup-Setup-1.4.0.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
     /TASKS="autostart,startmenuicon,!desktopicon" /DATAMODE=backup
 ```
 
@@ -42,8 +46,8 @@ FolderPopup-Setup-1.3.0.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LA
 |---|---|
 | `/ALLUSERS` or `/CURRENTUSER` | install for everyone or only for you |
 | `/DIR="…"` | installation folder |
-| `/LANG=english\|french\|german\|russian` | installer and program language |
-| `/TASKS="…"` | `autostart`, `startmenuicon`, `desktopicon` (prefix with `!` to turn off) |
+| `/LANG=english\|french\|german\|russian` | installer and program language (Chinese is selected in the program: Settings → General → Language) |
+| `/TASKS="…"` | `autostart`, `startmenuicon`, `desktopicon`, `explorernew` (prefix with `!` to turn off) |
 | `/DATAMODE=keep\|backup\|fresh` | what to do with data of an earlier install (default `keep`) |
 
 Remove silently with `unins000.exe /VERYSILENT` (your popups and settings stay) or add `/PURGEDATA=1` to delete them too.

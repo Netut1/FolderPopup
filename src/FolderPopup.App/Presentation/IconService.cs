@@ -19,7 +19,7 @@ public sealed class IconService
     readonly ILinkStore _links;
     readonly Dictionary<string, (long ticks, BitmapImage img)> _cache = new();
 
-    public IconService(ILinkStore links) { _links = links; }
+    public IconService(ILinkStore links) { _links = links; ShellIconSource.Log = IconLog.Write; }
 
     public static string IconsDir(string popupId) => Path.Combine(Config.PopupsDir, popupId, "icons");
     public static string IconPath(string popupId, string itemId) => Path.Combine(IconsDir(popupId), itemId + ".png");
@@ -123,7 +123,11 @@ public sealed class IconService
         var dst = IconPath(p.Id, it.Id);
         if (File.Exists(dst)) return true;
         var src = SourceFor(p, it);
-        if (src == null) return false;
+        if (src == null)
+        {
+            IconLog.Write(it.Kind + " | «" + it.Name + "»: источник иконки не найден (" + it.Target + ")");
+            return false;
+        }
         var bmp = ShellIcon(src, 128);
         if (bmp == null) return false;
         try
@@ -161,7 +165,11 @@ public sealed class IconService
     public bool Regenerate(Popup p, PopupItem it)
     {
         var src = SourceFor(p, it);
-        if (src == null) return false;
+        if (src == null)
+        {
+            IconLog.Write(it.Kind + " | «" + it.Name + "»: источник иконки не найден (" + it.Target + ")");
+            return false;
+        }
         var bmp = ShellIcon(src, 128);
         if (bmp == null) return false;
         try

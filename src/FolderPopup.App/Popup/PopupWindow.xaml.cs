@@ -54,6 +54,7 @@ public partial class PopupWindow : Window
     {
         InitializeComponent();
         _session = session;
+        ApplyBackground();
         _cursorX = cursorX; _cursorY = cursorY;
         Left = Top = -10000;                 // пока не посчитали позицию, окно за экраном
         Cells.Columns = Cols; Cells.Rows = Rows;
@@ -96,7 +97,10 @@ public partial class PopupWindow : Window
     void OnSourceInit(object? s, EventArgs e)
     {
         var h = new WindowInteropHelper(this).Handle;
-        if (Environment.OSVersion.Version.Build >= 22621)   // Windows 11 22H2+: акрил
+        var st = StyleManager.Current;
+        int build = Environment.OSVersion.Version.Build;
+        var c1 = Theme.ParseColor(Theme.Current.Color1, Colors.Black);
+        if (build >= 22621 && st.PopupBackdrop == "acrylic")   // Windows 11 22H2+: акрил
         {
             HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
             var m = new NativeApp.MARGINS { L = -1, R = -1, T = -1, B = -1 };
@@ -104,11 +108,21 @@ public partial class PopupWindow : Window
             int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);   // тема окна
             v = 3;                  NativeApp.DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
             v = 2;                  NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+            // заливка цветом темы поверх акрила (у стиля «Наш» её нет)
+            if (st.PopupTint > 0) Background = new SolidColorBrush(Color.FromArgb(st.PopupTint, c1.R, c1.G, c1.B));
         }
-        else   // запасной вариант для Windows 10: полупрозрачный фон
+        else   // плотная заливка: запасной вариант для Windows 10 и стиль без акрила
         {
-            Background = new SolidColorBrush(_light ? Color.FromArgb(245, 245, 245, 250)
-                                                    : Color.FromArgb(245, 32, 32, 38));
+            if (st.Id == "ours")
+                Background = new SolidColorBrush(_light ? Color.FromArgb(245, 245, 245, 250)
+                                                        : Color.FromArgb(245, 32, 32, 38));
+            else
+                Background = new SolidColorBrush(Color.FromArgb(st.PopupTint > 0 ? st.PopupTint : (byte)245, c1.R, c1.G, c1.B));
+            if (build >= 22000)
+            {
+                int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);
+                v = 2;                  NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+            }
         }
     }
 
@@ -135,6 +149,51 @@ public partial class PopupWindow : Window
         PrefetchIcons();
         EnsureIcons();
         RefreshShortcutIcon();
+        PlayAppear();
+    }
+
+    // ---------- фон и анимации по стилю ----------
+
+    Grid? _host;
+
+    // Картинка на фон попапа (своя или общая) кладётся под содержимое, поверх неё полупрозрачная вуаль для читаемости текста
+    void ApplyBackground()
+    {
+        var content = Content as UIElement;
+        if (content == null) return;
+        Content = null;
+        _host = new Grid();
+        var path = Backgrounds.ForPopup(_session.PopupId);
+        if (path != "")
+        {
+            try
+            {
+                var ib = new ImageBrush(Backgrounds.Load(path, 700)) { Stretch = Stretch.UniformToFill };
+                _host.Children.Add(new Border { Background = ib });
+                _host.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(_light ? Color.FromArgb(0x88, 255, 255, 255) : Color.FromArgb(0x88, 0, 0, 0))
+                });
+            }
+            catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException)
+            { App.LogError(ex); }   // битая картинка не должна мешать открыть попап
+        }
+        _host.Children.Add(content);
+        Content = _host;
+    }
+
+    // Появление окна: у стилей с анимацией содержимое плавно выезжает и проявляется
+    void PlayAppear()
+    {
+        var st = StyleManager.Current;
+        if (st.PopupAnimMs <= 0 || _host == null) return;
+        var d = TimeSpan.FromMilliseconds(st.PopupAnimMs);
+        var tr = new TranslateTransform(0, 10);
+        _host.RenderTransform = tr;
+        _host.Opacity = 0;
+        var ease = st.Easing;
+        _host.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, d) { EasingFunction = ease });
+        tr.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, d) { EasingFunction = ease });
     }
 
     // ---------- что показываем ----------
@@ -161,7 +220,11 @@ public partial class PopupWindow : Window
         int pages = Math.Max(1, (Entries.Count + PageSize - 1) / PageSize);
         int p = Math.Clamp(page, 0, pages - 1);
         if (p == _page && !force) return;
+        bool animate = _cells.Count > 0 && StyleManager.Current.PageAnimMs > 0;
         _page = p;
+        if (animate)
+            Cells.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.2, 1,
+                TimeSpan.FromMilliseconds(StyleManager.Current.PageAnimMs)) { EasingFunction = StyleManager.Current.Easing });
 
         Cells.Children.Clear();
         _cells.Clear();
@@ -237,7 +300,8 @@ public partial class PopupWindow : Window
         var ring = new SolidColorBrush(Color.FromArgb(200, _fgColor.R, _fgColor.G, _fgColor.B));
         var cell = new CellBorder
         {
-            Width = 92, Height = 100, CornerRadius = new CornerRadius(12),
+            Width = StyleManager.Current.CellW, Height = StyleManager.Current.CellH,
+            CornerRadius = new CornerRadius(StyleManager.Current.RCell),
             BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
             Focusable = true, FocusVisualStyle = null,
             Activate = () => OnClick(en),

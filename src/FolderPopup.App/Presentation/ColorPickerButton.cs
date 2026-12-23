@@ -83,11 +83,13 @@ public class ColorPickerButton : Button
 
         var stack = new StackPanel();
 
-        // сетка: 12 оттенков в 5 вариантах яркости и ряд серых
+        // сетка: 12 оттенков в 8 вариантах яркости, два ряда приглушённых тонов и ряд серых
         const int hues = 12;
         var grid = new UniformGrid { Columns = hues };
-        foreach (var l in new[] { 0.88, 0.72, 0.56, 0.40, 0.26 })
+        foreach (var l in new[] { 0.92, 0.82, 0.72, 0.62, 0.52, 0.42, 0.32, 0.22 })
             for (int i = 0; i < hues; i++) grid.Children.Add(Swatch(FromHsl(i * 360.0 / hues, 0.75, l)));
+        foreach (var l in new[] { 0.72, 0.42 })
+            for (int i = 0; i < hues; i++) grid.Children.Add(Swatch(FromHsl(i * 360.0 / hues, 0.32, l)));
         for (int i = 0; i < hues; i++)
         {
             byte g = (byte)Math.Round(255.0 * (hues - 1 - i) / (hues - 1));

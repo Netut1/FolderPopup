@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SourceInitialized += OnSourceInit;
+        WindowBackdrop.Attach(this);
         EmptyHint.Text = L.T("Пока нет попапов.") + "\n" + L.T("Нажмите «Создать попап», чтобы начать.");
         _sbTimer.Tick += (_, _) => { _sbTimer.Stop(); SetSidebar(_sbWant); };
         Tree.PreviewMouseLeftButtonDown += Tree_PreviewLeftDown;
@@ -102,9 +103,9 @@ public partial class MainWindow : Window
         _sbWant = open;
         if (_sbOpen == open) return;
         _sbOpen = open;
-        Sidebar.BeginAnimation(WidthProperty, new DoubleAnimation(open ? SbOpenW : SbClosedW, TimeSpan.FromMilliseconds(160))
+        Sidebar.BeginAnimation(WidthProperty, new DoubleAnimation(open ? SbOpenW : SbClosedW, TimeSpan.FromMilliseconds(StyleManager.Current.AnimMs))
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = StyleManager.Current.Easing ?? new QuadraticEase { EasingMode = EasingMode.EaseOut }
         });
     }
 

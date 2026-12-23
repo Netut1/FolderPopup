@@ -5,7 +5,7 @@ namespace FolderPopup.Presentation;
 public static class Prompt
 {
     // Возвращает введённый текст или null, если нажали «Отмена»
-    public static string? Ask(Window owner, string title, string initial = "")
+    public static string? Ask(Window? owner, string title, string initial = "")
     {
         var tb = new TextBox
         {
@@ -34,11 +34,11 @@ public static class Prompt
             SizeToContent = SizeToContent.WidthAndHeight,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            Topmost = owner.Topmost,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
+            Topmost = owner?.Topmost ?? true,
+            WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen
         };
         ok.Click += (_, _) => w.DialogResult = true;
-        w.Loaded += (_, _) => { tb.Focus(); tb.SelectAll(); };
+        w.Loaded += (_, _) => { tb.Focus(); tb.SelectAll(); if (owner == null) w.Activate(); };
         Dlg.Attach(w);
         return w.ShowDialog() == true ? tb.Text.Trim() : null;
     }

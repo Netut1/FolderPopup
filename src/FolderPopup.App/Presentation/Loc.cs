@@ -10,16 +10,17 @@ public static partial class L
 {
     static string? _lang;
 
-    // Языки: ru, en, fr, de. Настройка «auto» берёт язык интерфейса Windows (ru, fr, de; остальные -> английский)
+    // Языки: ru, en, fr, de, zh, а также шуточный su (номенклатурно-советский). Настройка «auto» берёт язык интерфейса Windows
+    // (ru, fr, de, zh; остальные -> английский); su в авто-режиме не выбирается никогда
     public static string Lang => _lang ??= Resolve();
-    public static readonly string[] Supported = { "ru", "en", "fr", "de" };
+    public static readonly string[] Supported = { "ru", "en", "fr", "de", "zh", "su" };
 
     static string Resolve()
     {
         var l = AppSettings.Current.Language;
         if (Array.IndexOf(Supported, l) >= 0) return l;
         var sys = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        return Array.IndexOf(Supported, sys) >= 0 ? sys : "en";
+        return sys != "su" && Array.IndexOf(Supported, sys) >= 0 ? sys : "en";
     }
 
     public static void Reload() => _lang = null;
@@ -30,9 +31,11 @@ public static partial class L
     {
         var lang = Lang;
         if (lang == "ru") return ru;
+        if (lang == "su") return Su.TryGetValue(ru, out var su) ? su : ru;
         if (!En.TryGetValue(ru, out var en) && !EnMore.TryGetValue(ru, out en)) return ru;
         if (lang == "fr" && Fr.TryGetValue(en, out var fr)) return fr;
         if (lang == "de" && De.TryGetValue(en, out var de)) return de;
+        if (lang == "zh" && Zh.TryGetValue(en, out var zh)) return zh;
         return en;
     }
 

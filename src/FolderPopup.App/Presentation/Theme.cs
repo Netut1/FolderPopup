@@ -47,11 +47,43 @@ public static class Theme
         Color1 = "#E0F2FE", Color2 = "#BAE6FD", IconColor = "#1E293B"
     };
 
+    // «Стандартный» пресет: цвета берутся из тёмной или светлой темы по выбранному режиму
+    public static readonly ThemePreset Standard = new() { Id = "standard", Name = "Стандартный", Builtin = true };
+
     public static ThemePreset Current { get; private set; } = Dark;
     public static bool IsLight { get; private set; }               // выбранная тема светлая (по яркости заливки)
     public static Color TextColorValue { get; private set; } = Colors.White;
 
-    public static IEnumerable<ThemePreset> All => new[] { Dark, Light }.Concat(AppSettings.Current.Themes);
+    // Единый список без деления на светлые и тёмные: «Стандартный» и свои пресеты
+    public static IEnumerable<ThemePreset> All => new[] { Standard }.Concat(AppSettings.Current.Themes);
+
+    public static event Action? Applied;
+
+    // Режим темы: true = светлая. auto следует настройке Windows
+    public static bool ModeIsLight()
+    {
+        var m = AppSettings.Current.ThemeMode;
+        return m == "light" || (m != "dark" && SystemIsLight);
+    }
+
+    // Перенос настроек версии 1.3: выбранный тёмный/светлый пресет становится режимом, картинка пресета — фоном приложения
+    public static void Migrate()
+    {
+        var s = AppSettings.Current;
+        if (s.ThemeMode != "") return;
+        var custom = s.Themes.FirstOrDefault(t => t.Id == s.ThemeId);
+        if (custom != null)
+        {
+            s.ThemeMode = IsLightPreset(custom) ? "light" : "dark";
+            if (string.IsNullOrEmpty(s.AppImage) && !string.IsNullOrEmpty(custom.Image)) s.AppImage = custom.Image;
+        }
+        else
+        {
+            s.ThemeMode = s.ThemeId is "dark" ? "dark" : s.ThemeId is "light" ? "light" : "auto";
+            s.ThemeId = "standard";
+        }
+        s.Save();
+    }
 
     // true, если у Windows включена светлая тема приложений
     public static bool SystemIsLight
@@ -72,8 +104,8 @@ public static class Theme
     public static ThemePreset Resolve()
     {
         var id = AppSettings.Current.ThemeId;
-        var p = All.FirstOrDefault(t => t.Id == id);
-        return p ?? (SystemIsLight ? Light : Dark);
+        var custom = AppSettings.Current.Themes.FirstOrDefault(t => t.Id == id);
+        return custom ?? (ModeIsLight() ? Light : Dark);
     }
 
     // ---------- цвета ----------
@@ -132,8 +164,10 @@ public static class Theme
     {
         try
         {
+            Migrate();
             var p = Current = Resolve();
-            bool light = IsLight = IsLightPreset(p);
+            bool light = IsLight = ModeIsLight();
+            var st = StyleManager.Current;
             var res = System.Windows.Application.Current.Resources;
 
             // базовая палитра: цвета предупреждений, успеха и т.д.
@@ -158,7 +192,8 @@ public static class Theme
             // «стеклянные» панели поверх заливки, как в конвертере
             res["BgSolid"] = Solid(c1);
             res["GlassTint"] = Solid(light ? "#33FFFFFF" : "#33000000");
-            res["CardBg"] = Solid(light ? "#66FFFFFF" : "#14FFFFFF");
+            res["CardBg"] = Solid(light ? Color.FromArgb(st.CardAlphaLight, 255, 255, 255) : Color.FromArgb(st.CardAlphaDark, 255, 255, 255));
+            res["ControlBorder"] = Solid(light ? "#33000000" : "#33FFFFFF");
             res["Surface"] = Solid(light ? "#B3FFFFFF" : "#66000000");
             res["InputBg"] = Solid(light ? "#CCFFFFFF" : "#99000000");
             res["SurfaceHover"] = Solid(light ? "#99FFFFFF" : "#24FFFFFF");
@@ -169,32 +204,30 @@ public static class Theme
             res["AccentHover"] = Solid(light ? "#5B90D3" : "#3B76CD");
             res["AccentSoft"] = Solid(light ? "#334A7FC1" : "#552B62B5");
 
-            // фон окна: картинка, если задана и открывается, иначе заливка
-            Brush bg = BuildFill(p);
-            if (!string.IsNullOrEmpty(p.Image) && File.Exists(p.Image))
+            // фон окна: картинка приложения, если задана и открывается; иначе заливка (у стиля «flat» сплошная)
+            Brush bg = st.WindowFill == "flat" ? Solid(c1) : BuildFill(p);
+            var img = AppSettings.Current.AppImage;
+            HasAppImage = false;
+            if (!string.IsNullOrEmpty(img) && File.Exists(img))
             {
                 try
                 {
-                    long stamp = File.GetLastWriteTimeUtc(p.Image).Ticks;
-                    if (_bgBrush == null || _bgPath != p.Image || _bgStamp != stamp)
+                    long stamp = File.GetLastWriteTimeUtc(img).Ticks;
+                    if (_bgBrush == null || _bgPath != img || _bgStamp != stamp)
                     {
-                        var bi = new BitmapImage();
-                        bi.BeginInit();
-                        bi.UriSource = new Uri(p.Image);
-                        bi.DecodePixelWidth = 1920;   // больше экрану не нужно: экономим память
-                        bi.CacheOption = BitmapCacheOption.OnLoad;
-                        bi.EndInit();
-                        bi.Freeze();
-                        var ib = new ImageBrush(bi) { Stretch = Stretch.UniformToFill };
+                        var ib = new ImageBrush(Backgrounds.Load(img, 1920)) { Stretch = Stretch.UniformToFill };
                         ib.Freeze();
-                        _bgBrush = ib; _bgPath = p.Image; _bgStamp = stamp;
+                        _bgBrush = ib; _bgPath = img; _bgStamp = stamp;
                     }
                     bg = _bgBrush!;
+                    HasAppImage = true;
                 }
                 catch { _bgBrush = null; }
             }
             else _bgBrush = null;
             res["WindowBg"] = bg;
+            // полупрозрачная заливка для окон с системной слюдой: слюда видна сквозь неё
+            res["WindowBgMica"] = Solid(Color.FromArgb(light ? st.MicaTintLight : st.MicaTintDark, c1.R, c1.G, c1.B));
 
             // шрифт: выбранный, а при нехватке символов запасной Segoe UI
             res["UiFont"] = new FontFamily(string.IsNullOrWhiteSpace(p.Font)
@@ -202,5 +235,8 @@ public static class Theme
                 : p.Font + ", Segoe UI");
         }
         catch { }
+        Applied?.Invoke();
     }
+
+    public static bool HasAppImage { get; private set; }
 }

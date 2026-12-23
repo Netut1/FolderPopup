@@ -39,8 +39,8 @@
         </Grid.ColumnDefinitions>
 
             <!-- Верхняя полоса: значок, название, разработчик, слоган и кнопки окна -->
-            <Border Grid.Row="0" Grid.ColumnSpan="2" Margin="8,8,8,0" Height="60" VerticalAlignment="Top" CornerRadius="16" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Divider}"
-                    BorderThickness="1" Padding="16,0,8,0">
+            <Border Grid.Row="0" Grid.ColumnSpan="2" Margin="8,8,8,0" Height="60" VerticalAlignment="Top" CornerRadius="{DynamicResource RHeader}" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Divider}"
+                    BorderThickness="{DynamicResource CardBorderW}" Padding="16,0,8,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -73,7 +73,7 @@
             </Grid.RowDefinitions>
 
             <!-- Уведомление о новой версии (можно скрыть) -->
-            <Border x:Name="UpdateBar" Visibility="Collapsed" Margin="0,0,0,8" CornerRadius="12" Padding="14,6,6,6"
+            <Border x:Name="UpdateBar" Visibility="Collapsed" Margin="0,0,0,8" CornerRadius="{DynamicResource RInput}" Padding="14,6,6,6"
                     Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -89,8 +89,8 @@
             </Border>
 
             <!-- Поле попапов -->
-            <Border Grid.Row="1" CornerRadius="14" Padding="4"
-                    Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Divider}" BorderThickness="1">
+            <Border Grid.Row="1" CornerRadius="{DynamicResource RCard}" Padding="4"
+                    Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Divider}" BorderThickness="{DynamicResource CardBorderW}">
                 <Grid>
                     <TreeView x:Name="Tree" ItemContainerStyle="{StaticResource PopupTreeItem}">
                         <TreeView.Resources>
@@ -109,7 +109,7 @@
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Column="2" Text="{Binding IdText}" FontSize="10" Margin="10,0"
                                                Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="3" CornerRadius="9" Padding="8,1" VerticalAlignment="Center"
+                                    <Border Grid.Column="3" CornerRadius="{DynamicResource RChip}" Padding="8,1" VerticalAlignment="Center"
                                             Background="{DynamicResource SurfaceHover}">
                                         <TextBlock Text="{Binding SizeText}" FontSize="10"
                                                    Foreground="{DynamicResource TextSecondary}"/>
@@ -124,7 +124,7 @@
                                     <Image Source="{Binding Icon}" Width="20" Height="20"/>
                                     <TextBlock Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <Border CornerRadius="9" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                    <Border CornerRadius="{DynamicResource RChip}" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center"
                                             Background="{DynamicResource SurfaceHover}">
                                         <TextBlock Text="{Binding KindText}" FontSize="10"
                                                    Foreground="{DynamicResource TextSecondary}"/>
@@ -157,7 +157,7 @@
         <!-- Боковая панель под верхней полосой: в обычном виде узкая (только значки), при наведении или фокусе раскрывается
              ПОВЕРХ окна (содержимое не двигается), без фокуса снова сворачивается -->
         <Border x:Name="Sidebar" Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Left" Width="75" Margin="8,8,0,8"
-                CornerRadius="14" ClipToBounds="True" Panel.ZIndex="10"
+                CornerRadius="{DynamicResource RCard}" ClipToBounds="True" Panel.ZIndex="10"
                 Background="{DynamicResource MenuBg}" BorderBrush="{DynamicResource Divider}" BorderThickness="1"
                 MouseEnter="Sidebar_MouseEnter" MouseLeave="Sidebar_MouseLeave">
             <Grid>

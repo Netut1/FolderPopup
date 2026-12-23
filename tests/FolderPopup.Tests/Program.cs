@@ -301,6 +301,20 @@ static class Program
             T.Ok(HostCommand.Parse(new[] { "--configure" }).IsOneShot && HostCommand.Parse(new[] { "--cleanup" }).IsOneShot, "служебные запуски выполняются в своём процессе");
         }
 
+        T.Section("Меню проводника «Создать → Попап»");
+        {
+            T.Ok(HostCommand.Parse(new[] { "--new" }).Action == HostAction.NewPopup, "--new -> NewPopup");
+            T.Ok(HostCommand.Parse(new[] { "--new", @"C:\Users\a\Desktop\New.fpopup" }).Action == HostAction.NewPopup, "--new с путём, который подставляет проводник, тоже NewPopup");
+            T.Ok(!HostCommand.Parse(new[] { "--new" }).IsOneShot, "NewPopup выполняется в резидентном процессе");
+            var back = HostCommand.Deserialize(new HostCommand { Action = HostAction.NewPopup }.Serialize());
+            T.Ok(back != null && back.Action == HostAction.NewPopup, "NewPopup передаётся по каналу");
+            T.Ok((int)HostAction.NewPopup == 11 && (int)HostAction.Configure == 10, "новое действие добавлено в конец списка (числа в канале не сдвинулись)");
+            T.Ok(HostCommand.Parse(new[] { "--configure", "--explorer", "on" }).ExplorerNew == true, "--configure --explorer on");
+            T.Ok(HostCommand.Parse(new[] { "--configure", "--explorer", "off" }).ExplorerNew == false, "--configure --explorer off");
+            T.Ok(HostCommand.Parse(new[] { "--configure", "--explorer", "yes" }).ExplorerNew == null, "неизвестное значение --explorer игнорируется");
+            T.Ok(HostCommand.Parse(new[] { "--configure", "--lang", "zh" }).Lang == "zh" && HostCommand.Parse(new[] { "--configure", "--lang", "su" }).Lang == "su", "языки zh и su принимаются");
+        }
+
         T.Section("Копия данных при установке");
         {
             var wb = new World();

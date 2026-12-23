@@ -41,10 +41,12 @@ public partial class SettingsWindow : Window
     public bool Reopen { get; private set; }           // закрыты только ради смены языка: после неё открыть заново
     public bool StartOnTheme { get; set; }             // открыть сразу раздел «Тема»
     public bool OnTheme => TabTheme.IsChecked == true;
+    public static void ResetLastTab() => _lastTab = "general";
 
     public SettingsWindow()
     {
         InitializeComponent();
+        WindowBackdrop.Attach(this);
         VersionText.Text = "Folder Popup " + UpdateFlow.Current + (Config.Portable ? "  (portable)" : "");
         UninstallHint.Text = FindUninstaller() != null
             ? L.T("Откроется программа удаления Windows.")
@@ -52,32 +54,59 @@ public partial class SettingsWindow : Window
         BuiltinHint.Text = L.T("Встроенный пресет изменить нельзя. Нажмите «+», чтобы создать свою копию.");
         SectionTitle.Text = L.T("Основные");
 
-        foreach (var (id, text) in new[] { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch") })
+        foreach (var (id, text) in new[] { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("zh", "中文（简体）"), ("su", "Русский (номенклатурный)") })
             LangBox.Items.Add(new ComboBoxItem { Content = text, Tag = id });
-        LangBox.SelectedIndex = Math.Max(0, new[] { "auto", "ru", "en", "fr", "de" }.ToList().IndexOf(AppSettings.Current.Language));
+        LangBox.SelectedIndex = Math.Max(0, new[] { "auto", "ru", "en", "fr", "de", "zh", "su" }.ToList().IndexOf(AppSettings.Current.Language));
 
         AutostartBox.IsChecked = FolderPopup.Infrastructure.Windows.Autostart.IsEnabled();
         AutostartHint.Text = L.T("Программа тихо работает в трее: попапы открываются мгновенно.");
         VaultBox.IsChecked = AppSettings.Current.VaultEnabled;
         ShowVault();
+        ExplorerBox.IsChecked = FolderPopup.Infrastructure.Windows.ExplorerNewMenu.IsEnabled();
+        ExplorerHint.Text = L.T("В меню «Создать» (правая кнопка на рабочем столе или в папке) появится пункт «Попап»: он спросит название и создаст попап с ярлыком на рабочем столе. Файлы при этом не создаются. Если переместить программу, выключите пункт и включите снова.");
+        ModeHint.Text = L.T("Светлая или тёмная тема не зависит от стиля. «Авто» следует настройке Windows.");
+        StyleHint.Text = L.T("Стиль задаёт форму и поведение элементов: скругления, рамки, анимации и фон окон. Цвета берутся из темы, их стиль не меняет.");
+        ModeAuto.IsChecked = AppSettings.Current.ThemeMode is not ("light" or "dark");
+        ModeLight.IsChecked = AppSettings.Current.ThemeMode == "light";
+        ModeDark.IsChecked = AppSettings.Current.ThemeMode == "dark";
+        BuildStylePage();
+        BuildBackgroundPage();
+        BuildHelpPage();
         VaultHint.Text = L.T("Файлы и папки, перетащенные с рабочего стола на попап, переносятся в папку с названием попапа (Shift при перетаскивании оставляет на месте). Они не удаляются: вернуть на рабочий стол можно через меню. Удаление программы эту папку не трогает.");
 
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); AppSettings.Current.Save(); };
         BuildRibbon();
         _loading = false;
-        Loaded += (_, _) => { if (StartOnTheme) TabTheme.IsChecked = true; };
+        Loaded += (_, _) => { if (StartOnTheme) TabTheme.IsChecked = true; else SelectTab(_lastTab); };
     }
 
     // ---------- общее ----------
 
+    static string _lastTab = "general";   // раздел запоминается до закрытия программы (например, при смене языка)
+
+    (RadioButton tab, ScrollViewer page, string title, string key)[] Tabs() => new[]
+    {
+        (TabGeneral, PageGeneral, "Основные", "general"), (TabFiles, PageFiles, "Файлы", "files"),
+        (TabStyle, PageStyle, "Стиль", "style"), (TabTheme, PageTheme, "Тема", "theme"),
+        (TabBackground, PageBackground, "Фон", "background"), (TabHelp, PageHelp, "Справка", "help"),
+        (TabAbout, PageAbout, "О программе", "about")
+    };
+
+    void SelectTab(string key)
+    {
+        foreach (var t in Tabs()) if (t.key == key) { t.tab.IsChecked = true; return; }
+    }
+
     void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (_loading && PageTheme == null) return;
-        if (PageTheme == null || PageGeneral == null || SectionTitle == null) return;
-        bool theme = TabTheme.IsChecked == true;
-        PageGeneral.Visibility = theme ? Visibility.Collapsed : Visibility.Visible;
-        PageTheme.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
-        SectionTitle.Text = L.T(theme ? "Тема" : "Основные");
+        if (PageAbout == null || SectionTitle == null) return;   // окно ещё собирается
+        bool theme = false;
+        foreach (var t in Tabs())
+        {
+            bool on = t.tab.IsChecked == true;
+            t.page.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on) { SectionTitle.Text = L.T(t.title); _lastTab = t.key; theme = t.key == "theme"; }
+        }
 
         if (theme && !_fontsReady)   // список шрифтов собирается только когда он действительно нужен
         {
@@ -119,7 +148,7 @@ public partial class SettingsWindow : Window
     }
 
     bool AnyPopupOpen() =>
-        LangBox.IsDropDownOpen || FontBox.IsDropDownOpen ||
+        LangBox.IsDropDownOpen || FontBox.IsDropDownOpen || (_bgCombo?.IsDropDownOpen ?? false) ||
         TextPick.IsOpen || Fill1Pick.IsOpen || Fill2Pick.IsOpen || IconPick.IsOpen;
 
     // ---------- основные ----------
@@ -250,7 +279,7 @@ public partial class SettingsWindow : Window
         {
             var item = MakeTile(p);
             Ribbon.Items.Add(item);
-            if (p.Id == Theme.Current.Id) current = item;
+            if (p.Id == AppSettings.Current.ThemeId) current = item;
         }
         Ribbon.Items.Add(MakeAddTile());
 
@@ -347,8 +376,9 @@ public partial class SettingsWindow : Window
     {
         if (!_tiles.TryGetValue(p, out var t)) return;
         t.name.Text = p.DisplayName;
-        t.preview.Background = Theme.BuildFill(p);
-        t.aa.Foreground = new SolidColorBrush(Theme.ParseColor(p.TextColor, Colors.White));
+        var v = ViewOf(p);
+        t.preview.Background = Theme.BuildFill(v);
+        t.aa.Foreground = new SolidColorBrush(Theme.ParseColor(v.TextColor, Colors.White));
     }
 
     // Колесо мыши листает ленту вбок
@@ -379,7 +409,7 @@ public partial class SettingsWindow : Window
         if (it.Tag is not ThemePreset p)
         {
             // плитка «+»: новый пресет — копия выбранного
-            var src = _sel ?? Theme.Current;
+            var src = _sel is { Builtin: false } ? _sel : Theme.ModeIsLight() ? Theme.Light : Theme.Dark;
             var np = src.Copy();
             np.Name = NewName();
             AppSettings.Current.Themes.Add(np);
@@ -410,8 +440,7 @@ public partial class SettingsWindow : Window
     {
         bool wasCurrent = AppSettings.Current.ThemeId == p.Id;
         AppSettings.Current.Themes.Remove(p);
-        DeleteImageCopy(p);
-        if (wasCurrent) AppSettings.Current.ThemeId = "auto";
+        if (wasCurrent) AppSettings.Current.ThemeId = "standard";
         Theme.Apply();
         AppSettings.Current.Save();
         BuildRibbon();
@@ -446,22 +475,22 @@ public partial class SettingsWindow : Window
         bool edit = has && !p!.Builtin;
 
         BuiltinHint.Visibility = has && p!.Builtin ? Visibility.Visible : Visibility.Collapsed;
-        foreach (UIElement c in new UIElement[] { NameBox, FontBox, TextPick, Fill1Pick, Fill2Pick, IconPick, ModeGradient, ModeSolid, ImgBtn, ImgClearBtn })
+        foreach (UIElement c in new UIElement[] { NameBox, FontBox, TextPick, Fill1Pick, Fill2Pick, IconPick, ModeGradient, ModeSolid })
             c.IsEnabled = edit;
 
         if (p != null)
         {
+            var v = ViewOf(p);   // у «Стандартного» показываем цвета выбранного режима
             NameBox.Text = p.DisplayName;
-            FontBox.SelectedValue = p.Font ?? "";
+            FontBox.SelectedValue = v.Font ?? "";
             if (FontBox.SelectedIndex < 0) FontBox.SelectedIndex = 0;
-            TextPick.Color = Theme.ParseColor(p.TextColor, Colors.White);
-            Fill1Pick.Color = Theme.ParseColor(p.Color1, Colors.Black);
-            Fill2Pick.Color = Theme.ParseColor(p.Color2, Fill1Pick.Color);
-            IconPick.Color = Theme.ParseColor(p.IconColor, Colors.White);
-            ModeSolid.IsChecked = p.FillMode == "solid";
-            ModeGradient.IsChecked = p.FillMode != "solid";
-            Fill2Pick.IsEnabled = edit && p.FillMode != "solid";
-            ImgName.Text = string.IsNullOrEmpty(p.Image) ? "" : Path.GetFileName(p.Image);
+            TextPick.Color = Theme.ParseColor(v.TextColor, Colors.White);
+            Fill1Pick.Color = Theme.ParseColor(v.Color1, Colors.Black);
+            Fill2Pick.Color = Theme.ParseColor(v.Color2, Fill1Pick.Color);
+            IconPick.Color = Theme.ParseColor(v.IconColor, Colors.White);
+            ModeSolid.IsChecked = v.FillMode == "solid";
+            ModeGradient.IsChecked = v.FillMode != "solid";
+            Fill2Pick.IsEnabled = edit && v.FillMode != "solid";
         }
         _loading = was;
     }
@@ -509,49 +538,16 @@ public partial class SettingsWindow : Window
         Commit();
     }
 
-    // Картинка копируется в папку программы, чтобы фон не пропал вместе с исходным файлом
-    void Image_Click(object sender, RoutedEventArgs e)
-    {
-        if (!CanEdit) return;
-        _busy = true;
-        try
-        {
-            var d = new OpenFileDialog
-            {
-                Title = L.T("Картинка на фон"),
-                Filter = L.T("Картинки") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" + L.T("Все файлы") + "|*.*"
-            };
-            if (d.ShowDialog(this) != true) return;
+    // Что показывать в редакторе и на плитке: у «Стандартного» пресета цвета берутся из светлой или тёмной темы по режиму
+    static ThemePreset ViewOf(ThemePreset p) => p.Builtin ? (Theme.ModeIsLight() ? Theme.Light : Theme.Dark) : p;
 
-            var dir = Path.Combine(Config.Dir, "Backgrounds");
-            Directory.CreateDirectory(dir);
-            DeleteImageCopy(_sel!);
-            var dest = Path.Combine(dir, _sel!.Id + "_" + DateTime.Now.Ticks + Path.GetExtension(d.FileName));
-            File.Copy(d.FileName, dest, true);
-            _sel.Image = dest;
-            ImgName.Text = Path.GetFileName(d.FileName);
-            Commit();
-        }
-        catch (Exception ex) { Dlg.Show(this, ex.Message, "Folder Popup"); }
-        finally { _busy = false; }
-    }
-
-    void ImageClear_Click(object sender, RoutedEventArgs e)
+    void Mode_Changed(object sender, RoutedEventArgs e)
     {
-        if (!CanEdit) return;
-        DeleteImageCopy(_sel!);
-        _sel!.Image = "";
-        ImgName.Text = "";
-        Commit();
-    }
-
-    static void DeleteImageCopy(ThemePreset p)
-    {
-        try
-        {
-            if (!string.IsNullOrEmpty(p.Image) && p.Image.StartsWith(Config.Dir, StringComparison.OrdinalIgnoreCase))
-                File.Delete(p.Image);
-        }
-        catch { }
+        if (_loading || ModeAuto == null || ModeLight == null) return;
+        AppSettings.Current.ThemeMode = ModeLight.IsChecked == true ? "light" : ModeDark.IsChecked == true ? "dark" : "auto";
+        Theme.Apply();
+        ScheduleSave();
+        foreach (var p in _tiles.Keys.ToList()) UpdateTile(p);
+        bool was = _loading; _loading = true; LoadEditor(_sel); _loading = was;
     }
 }

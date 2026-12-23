@@ -38,7 +38,7 @@ public partial class App : System.Windows.Application
         }
 
         AppServices.Init();
-        Theme.Apply();   // подключаем светлую или тёмную палитру
+        StyleManager.Apply();   // правила вида выбранного стиля и светлая или тёмная палитра
         LegacyCleanup.RemoveStalePinVerb();
 
         if (cmd.Action == HostAction.Repair) { RunRepair(); Shutdown(); return; }
@@ -74,6 +74,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
         try { FolderPopup.Infrastructure.Windows.Autostart.Set(false, AppServices.ExePath); } catch { }
+        try { FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Disable(); } catch { }
         // Данные программы стираются только по явному выбору пользователя (--purge); папка с перенесёнными файлами не трогается никогда
         if (purge)
             try { Directory.Delete(Config.Dir, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -88,6 +89,13 @@ public partial class App : System.Windows.Application
             FolderPopup.Infrastructure.DataBackup.Run(Config.Dir, c.DataMode, DateTime.Now);
             if (c.Lang.Length > 0) { AppSettings.Current.Language = c.Lang; AppSettings.Current.Save(); }
             if (c.Autostart is bool on) FolderPopup.Infrastructure.Windows.Autostart.Set(on, AppServices.ExePath);
+            if (c.ExplorerNew is bool nm)
+            {
+                AppSettings.Current.ExplorerNew = nm;
+                AppSettings.Current.Save();
+                if (nm) FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Enable(AppServices.ExePath, L.T("Попап"));
+                else FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Disable();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LogError(ex); }
     }

@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace FolderPopup.Application
 {
     // Числа записываются в канал: новые действия добавляем только в конец
-    public enum HostAction { None, ShowMain, OpenPopup, ShowProperties, Zip, Rar, Quit, Cleanup, Repair, OpenLegacy, Configure }
+    public enum HostAction { None, ShowMain, OpenPopup, ShowProperties, Zip, Rar, Quit, Cleanup, Repair, OpenLegacy, Configure, NewPopup }
 
     /// <summary>
     /// Что просит новый запуск у уже работающей программы. Разбор командной строки и передача по каналу
@@ -31,8 +31,10 @@ namespace FolderPopup.Application
         public string Lang { get; set; } = "";
         /// <summary>--configure --data keep|backup|fresh.</summary>
         public string DataMode { get; set; } = "keep";
+        /// <summary>--configure --explorer on|off: пункт «Создать → Попап» в меню проводника.</summary>
+        public bool? ExplorerNew { get; set; }
 
-        public static readonly string[] Languages = { "auto", "ru", "en", "fr", "de" };
+        public static readonly string[] Languages = { "auto", "ru", "en", "fr", "de", "zh", "su" };
         public static readonly string[] DataModes = { "keep", "backup", "fresh" };
 
         /// <summary>Похоже ли на путь к папке (ярлык версии 1.x: «--open путь»), а не на номер попапа.</summary>
@@ -62,6 +64,7 @@ namespace FolderPopup.Application
                 case "--cleanup": return new HostCommand { Action = HostAction.Cleanup, Purge = args.Skip(1).Contains("--purge") };
                 case "--configure": return ParseConfigure(args);
                 case "--repair": return new HostCommand { Action = HostAction.Repair };
+                case "--new": return new HostCommand { Action = HostAction.NewPopup };   // из меню проводника «Создать → Попап»; лишние аргументы игнорируются
                 case "--pin-taskbar":   // в версии 2 такого приёма нет
                 case "--background": return new HostCommand { Action = HostAction.None };   // автозапуск: только запустить значок в трее
                 default: return new HostCommand { Action = HostAction.ShowMain };
@@ -80,6 +83,7 @@ namespace FolderPopup.Application
                     case "--autostart": if (v == "on") c.Autostart = true; else if (v == "off") c.Autostart = false; break;
                     case "--lang": if (Array.IndexOf(Languages, v) >= 0) c.Lang = v; break;
                     case "--data": if (Array.IndexOf(DataModes, v) >= 0) c.DataMode = v; break;
+                    case "--explorer": if (v == "on") c.ExplorerNew = true; else if (v == "off") c.ExplorerNew = false; break;
                 }
             }
             return c;
