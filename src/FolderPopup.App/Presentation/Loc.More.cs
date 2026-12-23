@@ -152,5 +152,8 @@ public static partial class L
         ["Меню Проводника"] = "Explorer menu",
         ["Пункт «Создать → Попап» в контекстном меню"] = "“New → Popup” item in the context menu",
         ["Цвета текста и значков"] = "Text and icon colors",
+        ["Жидкое стекло"] = "Liquid glass",
+        ["Прозрачные стеклянные панели с сильным размытием, бликами и крупными скруглениями."] = "Transparent glass panels with strong blur, highlights and large rounded corners.",
+        ["Стекло Windows 7: полупрозрачные окна с бликом, тонкие рамки, небольшие скругления."] = "Windows 7 glass: translucent windows with a gloss, thin borders, small rounded corners.",
 };
 }

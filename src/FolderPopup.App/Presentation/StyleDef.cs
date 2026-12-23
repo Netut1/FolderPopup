@@ -39,13 +39,18 @@ public sealed class StyleDef
     public byte CardAlphaLight { get; init; } = 0x66;
     public byte CardAlphaDark { get; init; } = 0x14;
 
-    // фон окон: theme = заливка темы; flat = сплошной цвет; mica = системная слюда Windows 11 (на старых системах как theme)
+    // фон окон: theme = заливка темы; flat = сплошной цвет; mica = системная слюда Windows 11; acrylic = системный акрил
+    // (на системах без поддержки действует заливка темы)
     public string WindowFill { get; init; } = "theme";
     public byte MicaTintLight { get; init; } = 0x99;
     public byte MicaTintDark { get; init; } = 0xB3;
 
     // попап: acrylic = системный акрил; none = плотная заливка цветом темы; PopupTint = насколько заливка темой проступает поверх акрила
     public string PopupBackdrop { get; init; } = "acrylic";
+    // слои поверх фона попапа: none | elevation (тональная подкладка) | stroke (тонкая рамка) | sheen (жидкое стекло) | gloss (Aero)
+    public string PopupOverlay { get; init; } = "none";
+    // скругление углов окна попапа (системный параметр): 1 = прямые, 2 = обычные, 3 = малые
+    public int PopupCorner { get; init; } = 2;
     public byte PopupTint { get; init; } = 0;
     public int CellW { get; init; } = 92;
     public int CellH { get; init; } = 100;
@@ -79,7 +84,7 @@ public static class StyleManager
         RPill = 18, RCard = 24, RHeader = 28, RChip = 8, RCell = 20, RTile = 24,
         BtnPad = new Thickness(22, 9, 22, 9), BtnBorderW = 0, InputBorderW = 1, CardBorderW = 0,
         CardAlphaLight = 0x99, CardAlphaDark = 0x26,
-        WindowFill = "flat", PopupBackdrop = "none", PopupTint = 0xF2, CellW = 96, CellH = 104,
+        WindowFill = "flat", PopupBackdrop = "none", PopupTint = 0xF2, PopupOverlay = "elevation", CellW = 96, CellH = 104,
         AnimMs = 250, PopupAnimMs = 250, PageAnimMs = 180, Ease = "cubic"
     };
 
@@ -91,11 +96,37 @@ public static class StyleManager
         RPill = 4, RCard = 8, RHeader = 8, RChip = 4, RCell = 6, RTile = 8,
         BtnPad = new Thickness(12, 5, 12, 5), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,
         CardAlphaLight = 0x80, CardAlphaDark = 0x0D,
-        WindowFill = "mica", PopupBackdrop = "acrylic", PopupTint = 0x30,
+        WindowFill = "mica", PopupBackdrop = "acrylic", PopupTint = 0x30, PopupOverlay = "stroke",
         AnimMs = 167, PopupAnimMs = 167, PageAnimMs = 120, Ease = "quint"
     };
 
-    public static IReadOnlyList<StyleDef> All { get; } = new[] { Ours, Material3, Win11 };
+    public static readonly StyleDef Liquid = new()
+    {
+        Id = "liquid", Name = "Жидкое стекло",
+        Description = "Прозрачные стеклянные панели с сильным размытием, бликами и крупными скруглениями.",
+        RButton = 22, RTitleBtn = 14, RInput = 16, RCheck = 7, RThumb = 6, RMenu = 18, RMenuItem = 12, RRow = 16,
+        RPill = 20, RCard = 26, RHeader = 30, RChip = 12, RCell = 22, RTile = 26,
+        BtnPad = new Thickness(20, 8, 20, 8), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,
+        CardAlphaLight = 0x55, CardAlphaDark = 0x1F,
+        WindowFill = "acrylic", MicaTintLight = 0x66, MicaTintDark = 0x7A,
+        PopupBackdrop = "acrylic", PopupTint = 0x1C, PopupOverlay = "sheen", CellW = 98, CellH = 106,
+        AnimMs = 300, PopupAnimMs = 320, PageAnimMs = 220, Ease = "quint"
+    };
+
+    public static readonly StyleDef Aero = new()
+    {
+        Id = "aero", Name = "Aero",
+        Description = "Стекло Windows 7: полупрозрачные окна с бликом, тонкие рамки, небольшие скругления.",
+        RButton = 3, RTitleBtn = 3, RInput = 2, RCheck = 2, RThumb = 2, RMenu = 3, RMenuItem = 3, RRow = 3,
+        RPill = 3, RCard = 6, RHeader = 6, RChip = 3, RCell = 5, RTile = 6,
+        BtnPad = new Thickness(14, 4, 14, 4), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,
+        CardAlphaLight = 0x70, CardAlphaDark = 0x1A,
+        WindowFill = "acrylic", MicaTintLight = 0x99, MicaTintDark = 0xA8,
+        PopupBackdrop = "acrylic", PopupTint = 0x50, PopupOverlay = "gloss", PopupCorner = 3,
+        AnimMs = 120, PopupAnimMs = 150, PageAnimMs = 100, Ease = "cubic"
+    };
+
+    public static IReadOnlyList<StyleDef> All { get; } = new[] { Ours, Material3, Win11, Liquid, Aero };
 
     public static StyleDef Current { get; private set; } = Ours;
 

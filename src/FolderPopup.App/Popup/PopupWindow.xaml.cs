@@ -107,7 +107,7 @@ public partial class PopupWindow : Window
             NativeApp.DwmExtendFrameIntoClientArea(h, ref m);
             int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);   // тема окна
             v = 3;                  NativeApp.DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
-            v = 2;                  NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+            v = st.PopupCorner;     NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
             // заливка цветом темы поверх акрила (у стиля «Наш» её нет)
             if (st.PopupTint > 0) Background = new SolidColorBrush(Color.FromArgb(st.PopupTint, c1.R, c1.G, c1.B));
         }
@@ -116,12 +116,19 @@ public partial class PopupWindow : Window
             if (st.Id == "ours")
                 Background = new SolidColorBrush(_light ? Color.FromArgb(245, 245, 245, 250)
                                                         : Color.FromArgb(245, 32, 32, 38));
+            else if (st.PopupBackdrop == "acrylic")
+            {
+                // без системного акрила (Windows 10) прозрачность недоступна: сплошной цвет темы, у стеклянных стилей чуть светлее или темнее
+                var to = _light ? Colors.White : Colors.Black;
+                double k = st.PopupOverlay is "sheen" or "gloss" ? 0.10 : 0.04;
+                Background = new SolidColorBrush(Color.FromRgb((byte)(c1.R + (to.R - c1.R) * k), (byte)(c1.G + (to.G - c1.G) * k), (byte)(c1.B + (to.B - c1.B) * k)));
+            }
             else
                 Background = new SolidColorBrush(Color.FromArgb(st.PopupTint > 0 ? st.PopupTint : (byte)245, c1.R, c1.G, c1.B));
             if (build >= 22000)
             {
                 int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);
-                v = 2;                  NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // скруглённые углы
+                v = st.PopupCorner;     NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
             }
         }
     }
@@ -178,6 +185,7 @@ public partial class PopupWindow : Window
             catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException)
             { App.LogError(ex); }   // битая картинка не должна мешать открыть попап
         }
+        foreach (var layer in PopupSurface.Layers(StyleManager.Current, _light)) _host.Children.Add(layer);   // поверхность по стилю
         _host.Children.Add(content);
         Content = _host;
     }

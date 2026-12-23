@@ -313,5 +313,8 @@ public static partial class L
         ["Explorer menu"] = "Menu de l’Explorateur",
         ["“New → Popup” item in the context menu"] = "Élément « Nouveau → Popup » dans le menu contextuel",
         ["Text and icon colors"] = "Couleurs du texte et des icônes",
+        ["Liquid glass"] = "Verre liquide",
+        ["Transparent glass panels with strong blur, highlights and large rounded corners."] = "Panneaux de verre transparents avec flou prononcé, reflets et grands arrondis.",
+        ["Windows 7 glass: translucent windows with a gloss, thin borders, small rounded corners."] = "Verre de Windows 7 : fenêtres translucides avec reflet, fines bordures, petits arrondis.",
     };
 }

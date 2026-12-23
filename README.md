@@ -14,7 +14,7 @@
 - **Safe by design.** By default a popup only stores *links*. Moving or renaming real files is always a deliberate action, goes through a journal and can be undone (tray menu → "Undo last action"). Nothing is deleted: "delete" moves things to the program's own trash. System folders (Windows, Program Files, drive roots…) are protected.
 - **Return to desktop** at any time: files go back where they were and the entry disappears from the popup (and comes back if you undo).
 - **Runs quietly in the tray** as a single background process, so popups open instantly.
-- **Styles:** three looks for the whole app: *Ours* (the original), *Material Design 3* and *Windows 11* (Mica/acrylic where the system supports it). A style changes shapes, borders, animations and window backgrounds, never the colours.
+- **Styles:** five looks for the whole app: *Ours* (the original), *Material Design 3*, *Windows 11* (Mica/acrylic where the system supports it), *Liquid glass* and *Aero* (Windows 7 glass; both are approximations built with system blur, not true refraction). Each style also changes how the popup background is drawn over the desktop. A style changes shapes, borders, animations and window backgrounds, never the colours.
 - **Themes and colours:** light, dark or automatic, independent of the style. Your own presets (gradient or solid fill, font, text and icon colours) with a large palette. All context menus follow the same style.
 - **Background pictures:** one for the app, one shared by all popups, or one per popup, with a preview before applying.
 - **Explorer menu (optional):** *New → Popup* in the right-click menu on the desktop or in any folder.
@@ -38,7 +38,7 @@
 Everything the installer asks can also be given on the command line:
 
 ```
-FolderPopup-Setup-1.4.0.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
+FolderPopup-Setup-1.4.1.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
     /TASKS="autostart,startmenuicon,!desktopicon" /DATAMODE=backup
 ```
 

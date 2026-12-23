@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
@@ -16,10 +17,28 @@ public static class WindowBackdrop
         void Update() => Apply(w);
         void Handler() { if (w.IsLoaded || new WindowInteropHelper(w).Handle != IntPtr.Zero) w.Dispatcher.BeginInvoke(new Action(Update)); }
         w.SourceInitialized += (_, _) => Update();
+        w.PreviewKeyDown += AltF4;   // без системного меню Alt+F4 сам не сработает
         StyleManager.Changed += Handler;
         Theme.Applied += Handler;
         w.Closed += (_, _) => { StyleManager.Changed -= Handler; Theme.Applied -= Handler; };
         if (new WindowInteropHelper(w).Handle != IntPtr.Zero) Update();
+    }
+
+    static void AltF4(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.System && e.SystemKey == Key.F4 && sender is Window w) { e.Handled = true; w.Close(); }
+    }
+
+    // Когда фон окна системный (слюда или акрил), DWM рисует поверх него системные кнопки заголовка. Они не нажимаются
+    // (у окна своя шапка), поэтому на время системного фона снимается стиль системного меню: кнопки пропадают.
+    static void SetSystemButtons(IntPtr h, bool visible)
+    {
+        int style = NativeApp.GetWindowLong(h, NativeApp.GWL_STYLE);
+        int want = visible ? style | NativeApp.WS_SYSMENU : style & ~NativeApp.WS_SYSMENU;
+        if (want == style) return;
+        NativeApp.SetWindowLong(h, NativeApp.GWL_STYLE, want);
+        NativeApp.SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NativeApp.SWP_NOMOVE | NativeApp.SWP_NOSIZE | NativeApp.SWP_NOZORDER
+                                                          | NativeApp.SWP_NOACTIVATE | NativeApp.SWP_FRAMECHANGED);
     }
 
     static bool _warned;
@@ -32,7 +51,8 @@ public static class WindowBackdrop
             if (h == IntPtr.Zero) return;
             var src = HwndSource.FromHwnd(h);
             var chrome = WindowChrome.GetWindowChrome(w);
-            bool mica = MicaAvailable && StyleManager.Current.WindowFill == "mica" && !Theme.HasAppImage;
+            var fill = StyleManager.Current.WindowFill;
+            bool mica = MicaAvailable && (fill == "mica" || fill == "acrylic") && !Theme.HasAppImage;
 
             if (Environment.OSVersion.Version.Build >= 22000)
             {
@@ -43,8 +63,9 @@ public static class WindowBackdrop
             {
                 if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                 if (chrome != null) chrome.GlassFrameThickness = new Thickness(-1);
-                int t = 2;   // слюда
+                int t = fill == "acrylic" ? 3 : 2;   // 3 = акрил, 2 = слюда
                 NativeApp.DwmSetWindowAttribute(h, 38, ref t, 4);
+                SetSystemButtons(h, false);
                 w.SetResourceReference(Window.BackgroundProperty, "WindowBgMica");
             }
             else
@@ -55,6 +76,7 @@ public static class WindowBackdrop
                     NativeApp.DwmSetWindowAttribute(h, 38, ref t, 4);
                 }
                 if (chrome != null) chrome.GlassFrameThickness = new Thickness(0);
+                SetSystemButtons(h, true);
                 if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Black;
                 w.SetResourceReference(Window.BackgroundProperty, "WindowBg");
             }

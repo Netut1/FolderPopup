@@ -54,9 +54,11 @@ public partial class SettingsWindow : Window
         BuiltinHint.Text = L.T("Встроенный пресет изменить нельзя. Нажмите «+», чтобы создать свою копию.");
         SectionTitle.Text = L.T("Основные");
 
-        foreach (var (id, text) in new[] { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("zh", "中文（简体）"), ("su", "Русский (номенклатурный)") })
+        var langs = new List<(string id, string text)> { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("zh", "中文（简体）"), ("su", "Русский (номенклатурный)") };
+        if (L.TestLanguageEnabled) langs.Add(("test", "ЩЩЩ (тест длины текста)"));
+        foreach (var (id, text) in langs)
             LangBox.Items.Add(new ComboBoxItem { Content = text, Tag = id });
-        LangBox.SelectedIndex = Math.Max(0, new[] { "auto", "ru", "en", "fr", "de", "zh", "su" }.ToList().IndexOf(AppSettings.Current.Language));
+        LangBox.SelectedIndex = Math.Max(0, langs.FindIndex(l => l.id == AppSettings.Current.Language));
 
         AutostartBox.IsChecked = FolderPopup.Infrastructure.Windows.Autostart.IsEnabled();
         AutostartHint.Text = L.T("Программа тихо работает в трее: попапы открываются мгновенно.");

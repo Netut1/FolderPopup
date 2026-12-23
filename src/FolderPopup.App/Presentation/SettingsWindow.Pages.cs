@@ -83,6 +83,13 @@ public partial class SettingsWindow
         inner.Children.Add(row);
         var preview = new Border { CornerRadius = new CornerRadius(Math.Min(16, st.RCard * k)), Child = inner, Margin = new Thickness(0, 0, 0, 10) };
         preview.SetResourceReference(Border.BackgroundProperty, "BgSolid");
+        // на миниатюре видны и слои поверхности стиля (блики, рамки), как у настоящего попапа
+        preview.Child = null;
+        var previewHost = new Grid();
+        previewHost.Children.Add(inner);
+        foreach (var layer in PopupSurface.Layers(st, Theme.IsLight, Math.Min(16, st.RCard * k))) previewHost.Children.Add(layer);
+        preview.Child = previewHost;
+        preview.ClipToBounds = true;
 
         var body = new StackPanel { Width = 214 };
         body.Children.Add(preview);

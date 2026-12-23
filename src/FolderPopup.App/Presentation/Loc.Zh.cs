@@ -315,5 +315,8 @@ public static partial class L
         ["Text and icon colors"] = "文字和图标颜色",
         ["Application"] = "应用程序",
         ["Style"] = "样式",
+        ["Liquid glass"] = "液态玻璃",
+        ["Transparent glass panels with strong blur, highlights and large rounded corners."] = "带有强烈模糊、高光和大圆角的透明玻璃面板。",
+        ["Windows 7 glass: translucent windows with a gloss, thin borders, small rounded corners."] = "Windows 7 玻璃：带高光的半透明窗口、细边框、小圆角。",
     };
 }

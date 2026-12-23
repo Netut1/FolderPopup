@@ -13,7 +13,12 @@ public static partial class L
     // Языки: ru, en, fr, de, zh, а также шуточный su (номенклатурно-советский). Настройка «auto» берёт язык интерфейса Windows
     // (ru, fr, de, zh; остальные -> английский); su в авто-режиме не выбирается никогда
     public static string Lang => _lang ??= Resolve();
-    public static readonly string[] Supported = { "ru", "en", "fr", "de", "zh", "su" };
+    // Тестовый язык «щ» (id test): каждая строка заменена буквами «щ» длиной с самый длинный вариант из ru, en, fr, de.
+    // Нужен только в тестовой сборке 1.4.1, чтобы проверить, как интерфейс переносит длинный текст; в релизе 1.4.2 выключается.
+    public const bool TestLanguageEnabled = true;
+    public static readonly string[] Supported = TestLanguageEnabled
+        ? new[] { "ru", "en", "fr", "de", "zh", "su", "test" }
+        : new[] { "ru", "en", "fr", "de", "zh", "su" };
 
     static string Resolve()
     {
@@ -31,12 +36,40 @@ public static partial class L
     {
         var lang = Lang;
         if (lang == "ru") return ru;
+        if (lang == "test") return Pseudo(ru);
         if (lang == "su") return Su.TryGetValue(ru, out var su) ? su : ru;
         if (!En.TryGetValue(ru, out var en) && !EnMore.TryGetValue(ru, out en)) return ru;
         if (lang == "fr" && Fr.TryGetValue(en, out var fr)) return fr;
         if (lang == "de" && De.TryGetValue(en, out var de)) return de;
         if (lang == "zh" && Zh.TryGetValue(en, out var zh)) return zh;
         return en;
+    }
+
+    static readonly Dictionary<string, string> _pseudo = new();
+
+    // Длина берётся по самому длинному из основных языков (русский, английский, французский, немецкий). Пробелы, знаки,
+    // переводы строк и подстановки {0} остаются: перенос слов и форматирование работают, как у настоящего текста.
+    static string Pseudo(string ru)
+    {
+        if (_pseudo.TryGetValue(ru, out var cached)) return cached;
+        string best = ru;
+        void Try(string? s) { if (s != null && s.Length > best.Length) best = s; }
+        if (En.TryGetValue(ru, out var en) || EnMore.TryGetValue(ru, out en))
+        {
+            Try(en);
+            if (Fr.TryGetValue(en, out var fr)) Try(fr);
+            if (De.TryGetValue(en, out var de)) Try(de);
+        }
+        var sb = new System.Text.StringBuilder(best.Length);
+        bool inBrace = false;
+        foreach (var ch in best)
+        {
+            if (ch == '{') inBrace = true;
+            if (inBrace || !char.IsLetterOrDigit(ch)) sb.Append(ch);
+            else sb.Append(char.IsUpper(ch) ? 'Щ' : 'щ');
+            if (ch == '}') inBrace = false;
+        }
+        return _pseudo[ru] = sb.ToString();
     }
 
     public static string F(string ru, params object[] args)

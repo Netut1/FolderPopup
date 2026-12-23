@@ -315,5 +315,8 @@ public static partial class L
         ["Explorer menu"] = "Explorer-Menü",
         ["“New → Popup” item in the context menu"] = "Eintrag „Neu → Popup“ im Kontextmenü",
         ["Text and icon colors"] = "Text- und Symbolfarben",
+        ["Liquid glass"] = "Flüssigglas",
+        ["Transparent glass panels with strong blur, highlights and large rounded corners."] = "Transparente Glasflächen mit starker Unschärfe, Glanzlichtern und großen Rundungen.",
+        ["Windows 7 glass: translucent windows with a gloss, thin borders, small rounded corners."] = "Windows-7-Glas: durchscheinende Fenster mit Glanz, dünne Rahmen, kleine Rundungen.",
     };
 }

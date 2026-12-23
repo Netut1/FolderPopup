@@ -5,14 +5,14 @@
 ; Build:   build-release.ps1   (passes /DAppVer=<version from Directory.Build.props>)
 ; Silent:  FolderPopup-Setup-X.Y.Z.exe /VERYSILENT /SUPPRESSMSGBOXES [/ALLUSERS | /CURRENTUSER]
 ;            [/DIR="C:\Apps\FolderPopup"] [/LANG=english|french|german|russian]
-;            [/TASKS="autostart,startmenuicon,desktopicon"]   (prefix a task with ! to turn it off)
+;            [/TASKS="autostart,startmenuicon,desktopicon,explorernew"]   (prefix a task with ! to turn it off)
 ;            [/DATAMODE=keep|backup|fresh]                    (what to do with data of a previous install, default keep)
 ; Remove:  unins000.exe /VERYSILENT [/PURGEDATA=1]            (default keeps the user's popups and settings)
 ; =========================================================
 
 #define AppName "Folder Popup"
 #ifndef AppVer
-  #define AppVer "1.3.0"
+  #define AppVer "1.4.1"
 #endif
 #define AppExe  "FolderPopup.exe"
 #define AppUrl  "https://github.com/Netut1/FolderPopup"
@@ -94,6 +94,10 @@ english.TaskAutostart=Start {#AppName} with &Windows (quietly, in the tray: popu
 french.TaskAutostart=Lancer {#AppName} avec &Windows (discrètement, dans la zone de notification : les popups s’ouvrent instantanément)
 german.TaskAutostart={#AppName} mit &Windows starten (unauffällig im Infobereich: Popups öffnen sich sofort)
 russian.TaskAutostart=Запускать {#AppName} вместе с &Windows (тихо, в трее: попапы открываются мгновенно)
+english.TaskExplorerNew=Add “New → Popup” to the Explorer right-click menu
+french.TaskExplorerNew=Ajouter « Nouveau → Popup » au menu contextuel de l’Explorateur
+german.TaskExplorerNew=„Neu → Popup“ zum Explorer-Kontextmenü hinzufügen
+russian.TaskExplorerNew=Добавить «Создать → Попап» в контекстное меню проводника
 
 english.GroupShortcuts=Shortcuts
 french.GroupShortcuts=Raccourcis
@@ -194,6 +198,7 @@ Source: "..\publish\x86\FolderPopup_x86.exe"; DestDir: "{app}"; DestName: "{#App
 Name: "autostart";    Description: "{cm:TaskAutostart}";    GroupDescription: "{cm:GroupStartup}"
 Name: "startmenuicon"; Description: "{cm:TaskStartMenu}";   GroupDescription: "{cm:GroupShortcuts}"
 Name: "desktopicon";  Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:GroupShortcuts}"; Flags: unchecked
+Name: "explorernew";  Description: "{cm:TaskExplorerNew}";  GroupDescription: "{cm:GroupShortcuts}"; Flags: unchecked
 
 
 [Icons]
@@ -304,6 +309,9 @@ begin
   else
     Auto := 'off';
   Result := '--configure --autostart ' + Auto + ' --data ' + ChosenDataMode;
+  { the Explorer item is only switched on here; an update never removes it (it is turned off in the app or on uninstall) }
+  if WizardIsTaskSelected('explorernew') then
+    Result := Result + ' --explorer on';
   { the language is set only on a clean install (or a fresh start): an update keeps the language chosen in the app }
   if (not HasOldData) or (ChosenDataMode = 'fresh') then
     Result := Result + ' --lang ' + LangCode;
