@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Windows.Markup;
 namespace FolderPopup.Presentation;
 
-// Локализация. Ключом служит русский текст (он же текст по умолчанию), перевод на английский лежит в словаре.
+// Локализация. Ключом служит русский текст (он же текст по умолчанию), переводы лежат в словарях.
 // L.T("текст") — перевести строку, L.F("шаблон {0}", ...) — перевести шаблон и подставить значения.
 public static partial class L
 {
@@ -15,7 +15,7 @@ public static partial class L
     public static string Lang => _lang ??= Resolve();
     // Тестовый язык «щ» (id test): каждая строка заменена буквами «щ» длиной с самый длинный вариант из ru, en, fr, de.
     // Нужен только в тестовой сборке 1.4.1, чтобы проверить, как интерфейс переносит длинный текст; в релизе 1.4.2 выключается.
-    public const bool TestLanguageEnabled = true;
+    public const bool TestLanguageEnabled = false;
     public static readonly string[] Supported = TestLanguageEnabled
         ? new[] { "ru", "en", "fr", "de", "zh", "su", "test" }
         : new[] { "ru", "en", "fr", "de", "zh", "su" };
