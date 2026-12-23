@@ -30,7 +30,7 @@ public partial class PopupWindow : Window
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Windows.Media.Imaging.BitmapSource> _iconCache = new();
     bool _kbdMode;                                              // последний ввод был с клавиатуры: показываем рамку фокуса
     volatile int _loadId;                    // отменяет устаревшую загрузку иконок
-    bool _busy, _closed, _pinned;
+    bool _busy, _closed, _pinned, _openMenuAction;
 
     // перетаскивание
     const string DragFormat = "FolderPopup.Entry";
@@ -65,6 +65,54 @@ public partial class PopupWindow : Window
         BackBtn.ToolTip = L.T("Назад");
         OpenBtn.ToolTip = L.T("Открыть в Проводнике");
         PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
+
+        // Правая кнопка по ↗ открывает выбор между Vault и данными попапа.
+        // Правая кнопка по ↗ открывает выбор между Vault и данными попапа.
+        var openMenu = new ContextMenu();
+        var vaultItem = new MenuItem
+        {
+            Header = L.T("Открыть папку попапа"),
+            Tag = "\uE838"
+        };
+        vaultItem.Click += (_, _) =>
+        {
+            _openMenuAction = true;
+            OpenSelectedFolder(_s.Vault.FolderFor(_session.Popup.Name));
+        };
+
+        var dataItem = new MenuItem
+        {
+            Header = L.T("Открыть данные попапа"),
+            Tag = "\uE838"
+        };
+        dataItem.Click += (_, _) =>
+        {
+            _openMenuAction = true;
+            OpenSelectedFolder(Path.Combine(Config.PopupsDir, _session.PopupId));
+        };
+
+        openMenu.Items.Add(vaultItem);
+        openMenu.Items.Add(dataItem);
+
+        openMenu.Opened += (_, _) => _busy = true;
+        openMenu.Closed += (_, _) =>
+        {
+            if (_openMenuAction)
+            {
+                _openMenuAction = false;
+                _busy = false;
+                return;
+            }
+
+            _busy = false;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (!_closed && !_busy && !_pinned && !IsActive)
+                    CloseSafe();
+            });
+        };
+
+        OpenBtn.ContextMenu = openMenu;
 
         AutomationProperties.SetName(BackBtn, L.T("Назад"));
         AutomationProperties.SetName(OpenBtn, L.T("Открыть в Проводнике"));
@@ -106,8 +154,8 @@ public partial class PopupWindow : Window
             var m = new NativeApp.MARGINS { L = -1, R = -1, T = -1, B = -1 };
             NativeApp.DwmExtendFrameIntoClientArea(h, ref m);
             int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);   // тема окна
-            v = 3;                  NativeApp.DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
-            v = st.PopupCorner;     NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
+            v = 3; NativeApp.DwmSetWindowAttribute(h, 38, ref v, 4);   // акрил
+            v = st.PopupCorner; NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
             // заливка цветом темы поверх акрила (у стиля «Наш» её нет)
             if (st.PopupTint > 0) Background = new SolidColorBrush(Color.FromArgb(st.PopupTint, c1.R, c1.G, c1.B));
         }
@@ -128,7 +176,7 @@ public partial class PopupWindow : Window
             if (build >= 22000)
             {
                 int v = _light ? 0 : 1; NativeApp.DwmSetWindowAttribute(h, 20, ref v, 4);
-                v = st.PopupCorner;     NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
+                v = st.PopupCorner; NativeApp.DwmSetWindowAttribute(h, 33, ref v, 4);   // углы окна по стилю
             }
         }
     }
@@ -232,7 +280,8 @@ public partial class PopupWindow : Window
         _page = p;
         if (animate)
             Cells.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.2, 1,
-                TimeSpan.FromMilliseconds(StyleManager.Current.PageAnimMs)) { EasingFunction = StyleManager.Current.Easing });
+                TimeSpan.FromMilliseconds(StyleManager.Current.PageAnimMs))
+            { EasingFunction = StyleManager.Current.Easing });
 
         Cells.Children.Clear();
         _cells.Clear();
@@ -258,7 +307,9 @@ public partial class PopupWindow : Window
             for (int i = 0; i < pages; i++)
                 Dots.Children.Add(new System.Windows.Shapes.Ellipse
                 {
-                    Width = 7, Height = 7, Margin = new Thickness(3, 0, 3, 0),
+                    Width = 7,
+                    Height = 7,
+                    Margin = new Thickness(3, 0, 3, 0),
                     Fill = new SolidColorBrush(Color.FromArgb(i == _page ? (byte)255 : (byte)90,
                                                               _fgColor.R, _fgColor.G, _fgColor.B))
                 });
@@ -300,20 +351,29 @@ public partial class PopupWindow : Window
         panel.Children.Add(img);
         panel.Children.Add(new TextBlock
         {
-            Text = en.Name, Foreground = _fg, FontSize = 12, MaxHeight = 32,
-            TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
+            Text = en.Name,
+            Foreground = _fg,
+            FontSize = 12,
+            MaxHeight = 32,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(4, 0, 4, 0)
         });
         var hover = new SolidColorBrush(_light ? Color.FromArgb(40, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
         var ring = new SolidColorBrush(Color.FromArgb(200, _fgColor.R, _fgColor.G, _fgColor.B));
         var cell = new CellBorder
         {
-            Width = StyleManager.Current.CellW, Height = StyleManager.Current.CellH,
+            Width = StyleManager.Current.CellW,
+            Height = StyleManager.Current.CellH,
             CornerRadius = new CornerRadius(StyleManager.Current.RCell),
-            BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
-            Focusable = true, FocusVisualStyle = null,
+            BorderThickness = new Thickness(2),
+            BorderBrush = Brushes.Transparent,
+            Focusable = true,
+            FocusVisualStyle = null,
             Activate = () => OnClick(en),
-            Background = Brushes.Transparent, Child = panel, Cursor = Cursors.Hand,
+            Background = Brushes.Transparent,
+            Child = panel,
+            Cursor = Cursors.Hand,
             Opacity = missing ? 0.45 : 1,
             ToolTip = missing ? L.T("Не найдено") : null,
             ContextMenu = BuildMenu(en),
@@ -460,13 +520,42 @@ public partial class PopupWindow : Window
         PinBtn.Opacity = _pinned ? 1 : 0.45;
     }
 
-    // Кнопка «↗»: в корне попапа показывает папку с его данными, внутри реальной папки открывает её
+    // Правая кнопка по ↗ показывает меню выбора только в корне попапа.
+    void OpenBtn_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (CurrentFolder != null) e.Handled = true;
+    }
+
+    // Левая кнопка открывает текущую папку, а в корне — Vault (с прежним fallback на данные попапа).
     void Open_Click(object sender, RoutedEventArgs e)
     {
         var path = CurrentFolder ?? _s.Vault.FolderFor(_session.Popup.Name);
         if (!Directory.Exists(path)) path = Path.Combine(Config.PopupsDir, _session.PopupId);
-        try { WindowsProcessLauncher.OpenPath(path); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
-        CloseSafe();
+        OpenFolderPath(path);
+    }
+
+    void OpenSelectedFolder(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            Info(L.T("Не найдено:") + "\n" + path);
+            return;
+        }
+
+        OpenFolderPath(path);
+    }
+
+    void OpenFolderPath(string path)
+    {
+        try
+        {
+            WindowsProcessLauncher.OpenPath(path);
+            CloseSafe();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Info(L.T("Не удалось открыть папку:") + "\n" + ex.Message);
+        }
     }
 
     // ---------- иконки в фоне ----------

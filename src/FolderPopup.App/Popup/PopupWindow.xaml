@@ -1,4 +1,4 @@
-<Window x:Class="FolderPopup.Presentation.PopupWindow"
+ <Window x:Class="FolderPopup.Presentation.PopupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
@@ -44,7 +44,7 @@
                 <Button x:Name="BackBtn" Style="{StaticResource Flat}" Content="←"
                         Click="Back_Click" Visibility="Collapsed"/>
                 <Button x:Name="OpenBtn" Style="{StaticResource Flat}" Content="↗️"
-                        Click="Open_Click"/>
+                        Click="Open_Click" ContextMenuOpening="OpenBtn_ContextMenuOpening"/>
             </StackPanel>
             <TextBlock x:Name="FolderTitle" FontSize="14" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
