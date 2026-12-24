@@ -10,8 +10,8 @@ namespace FolderPopup.Presentation;
 public sealed class StyleDef
 {
     public string Id { get; init; } = "";
-    public string Name { get; init; } = "";          // русский текст: ключ перевода
-    public string Description { get; init; } = "";
+    public string NameKey { get; init; } = "";
+    public string DescriptionKey { get; init; } = "";
 
     // скругления по ролям элементов
     public double RButton { get; init; } = 18;
@@ -73,13 +73,13 @@ public static class StyleManager
 {
     public static readonly StyleDef Ours = new()
     {
-        Id = "ours", Name = "Наш", Description = "Привычный вид программы: «таблетки», мягкое стекло."
+        Id = "ours", NameKey = "ui.ours", DescriptionKey = "ui.the_familiar_look_of_the_app_pill_buttons_soft_glass"
     };
 
     public static readonly StyleDef Material3 = new()
     {
-        Id = "m3", Name = "Material Design 3",
-        Description = "Крупные скругления, тональные поверхности без рамок, плавные анимации.",
+        Id = "m3", NameKey = "ui.material_design_3",
+        DescriptionKey = "ui.large_corner_radii_tonal_surfaces_without_borders_smooth_animations",
         RButton = 20, RTitleBtn = 12, RInput = 12, RCheck = 5, RThumb = 4, RMenu = 14, RMenuItem = 12, RRow = 18,
         RPill = 18, RCard = 24, RHeader = 28, RChip = 8, RCell = 20, RTile = 24,
         BtnPad = new Thickness(22, 9, 22, 9), BtnBorderW = 0, InputBorderW = 1, CardBorderW = 0,
@@ -90,8 +90,8 @@ public static class StyleManager
 
     public static readonly StyleDef Win11 = new()
     {
-        Id = "win11", Name = "Windows 11",
-        Description = "Строгие углы, тонкие рамки, слюда и акрил, быстрые анимации Fluent.",
+        Id = "win11", NameKey = "ui.windows_11",
+        DescriptionKey = "ui.sharper_corners_thin_borders_mica_and_acrylic_fast_fluent_animations",
         RButton = 4, RTitleBtn = 4, RInput = 4, RCheck = 4, RThumb = 3, RMenu = 8, RMenuItem = 4, RRow = 4,
         RPill = 4, RCard = 8, RHeader = 8, RChip = 4, RCell = 6, RTile = 8,
         BtnPad = new Thickness(12, 5, 12, 5), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,
@@ -102,8 +102,8 @@ public static class StyleManager
 
     public static readonly StyleDef Liquid = new()
     {
-        Id = "liquid", Name = "Жидкое стекло",
-        Description = "Прозрачные стеклянные панели с сильным размытием, бликами и крупными скруглениями.",
+        Id = "liquid", NameKey = "ui.liquid_glass",
+        DescriptionKey = "ui.transparent_glass_panels_with_strong_blur_highlights_and_large_round",
         RButton = 22, RTitleBtn = 14, RInput = 16, RCheck = 7, RThumb = 6, RMenu = 18, RMenuItem = 12, RRow = 16,
         RPill = 20, RCard = 26, RHeader = 30, RChip = 12, RCell = 22, RTile = 26,
         BtnPad = new Thickness(20, 8, 20, 8), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,
@@ -115,8 +115,8 @@ public static class StyleManager
 
     public static readonly StyleDef Aero = new()
     {
-        Id = "aero", Name = "Aero",
-        Description = "Стекло Windows 7: полупрозрачные окна с бликом, тонкие рамки, небольшие скругления.",
+        Id = "aero", NameKey = "ui.aero",
+        DescriptionKey = "ui.windows_7_glass_translucent_windows_with_a_gloss_thin_borders_small",
         RButton = 3, RTitleBtn = 3, RInput = 2, RCheck = 2, RThumb = 2, RMenu = 3, RMenuItem = 3, RRow = 3,
         RPill = 3, RCard = 6, RHeader = 6, RChip = 3, RCell = 5, RTile = 6,
         BtnPad = new Thickness(14, 4, 14, 4), BtnBorderW = 1, InputBorderW = 1, CardBorderW = 1,

@@ -15,7 +15,7 @@ public static class BackgroundPreview
         try { img = Backgrounds.Load(file, 900); }
         catch (Exception ex) when (ex is System.IO.IOException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException)
         {
-            Dlg.Show(owner, L.T("Не удалось открыть картинку.") + "\n" + ex.Message, "Folder Popup");
+            Dlg.Show(owner, L.T("ui.could_not_open_the_picture") + "\n" + ErrorText.Of(ex), "Folder Popup");
             return false;
         }
 
@@ -38,7 +38,7 @@ public static class BackgroundPreview
             list.SetResourceReference(Border.CornerRadiusProperty, "RCard");
             var rows = new StackPanel { Margin = new Thickness(14, 12, 14, 0) };
             for (int i = 0; i < 4; i++)
-                rows.Children.Add(new TextBlock { Text = L.T("Попап") + " " + (i + 1), Foreground = fg, Margin = new Thickness(0, 0, 0, 10) });
+                rows.Children.Add(new TextBlock { Text = L.T("ui.popup") + " " + (i + 1), Foreground = fg, Margin = new Thickness(0, 0, 0, 10) });
             list.Child = rows;
             mock.Children.Add(head);
             mock.Children.Add(list);
@@ -66,20 +66,20 @@ public static class BackgroundPreview
         frame.SetResourceReference(Border.BorderBrushProperty, "Divider");
         frame.Clip = new RectangleGeometry(new Rect(0, 0, 422, 252), 14, 14);
 
-        var ok = new Button { Content = L.T("Применить"), IsDefault = true, MinWidth = 110, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true, MinWidth = 96 };
+        var ok = new Button { Content = L.T("ui.apply"), IsDefault = true, MinWidth = 110, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("ui.cancel"), IsCancel = true, MinWidth = 96 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok); buttons.Children.Add(cancel);
 
         var panel = new StackPanel { Margin = new Thickness(20) };
-        var head2 = new TextBlock { Text = L.T("Так будет выглядеть фон:") + " " + targetName, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
+        var head2 = new TextBlock { Text = L.T("ui.the_background_will_look_like_this") + " " + targetName, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
         panel.Children.Add(head2);
         panel.Children.Add(frame);
         panel.Children.Add(buttons);
 
         var w = new Window
         {
-            Title = L.T("Предпросмотр фона"), Content = panel, Owner = owner, SizeToContent = SizeToContent.WidthAndHeight,
+            Title = L.T("ui.background_preview"), Content = panel, Owner = owner, SizeToContent = SizeToContent.WidthAndHeight,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = owner.Topmost,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };

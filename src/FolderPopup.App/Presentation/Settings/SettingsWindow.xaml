@@ -61,25 +61,25 @@
         <Border Grid.Column="0" Width="172" Margin="8" Style="{StaticResource Card}" Padding="0,6">
             <StackPanel>
                 <RadioButton x:Name="TabGeneral" Style="{StaticResource SideRadio}" Tag="&#xE713;" IsChecked="True"
-                             GroupName="tabs" Content="{local:Tr Основные}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.general}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabFiles" Style="{StaticResource SideRadio}" Tag="&#xE8B7;"
-                             GroupName="tabs" Content="{local:Tr Файлы}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.files}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabStyle" Style="{StaticResource SideRadio}" Tag="&#xE70F;"
-                             GroupName="tabs" Content="{local:Tr Стиль}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.style}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabTheme" Style="{StaticResource SideRadio}" Tag="&#xE790;"
-                             GroupName="tabs" Content="{local:Tr Тема}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.theme}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabBackground" Style="{StaticResource SideRadio}" Tag="&#xEB9F;"
-                             GroupName="tabs" Content="{local:Tr Фон}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.background}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabHelp" Style="{StaticResource SideRadio}" Tag="&#xE897;"
-                             GroupName="tabs" Content="{local:Tr Справка}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.help}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <RadioButton x:Name="TabAbout" Style="{StaticResource SideRadio}" Tag="&#xE946;"
-                             GroupName="tabs" Content="{local:Tr О программе}" Checked="Tab_Checked"
+                             GroupName="tabs" Content="{local:Tr ui.about}" Checked="Tab_Checked"
                              WindowChrome.IsHitTestVisibleInChrome="True"/>
             </StackPanel>
         </Border>
@@ -95,7 +95,7 @@
                 <Grid>
                     <TextBlock x:Name="SectionTitle" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource TitleBtnClose}"
-                            Content="&#xE8BB;" Click="Close_Click" ToolTip="{local:Tr Закрыть}"
+                            Content="&#xE8BB;" Click="Close_Click" ToolTip="{local:Tr ui.close}"
                             WindowChrome.IsHitTestVisibleInChrome="True"/>
                 </Grid>
             </Border>
@@ -106,15 +106,15 @@
                     <StackPanel>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Язык}"/>
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.language}"/>
                                 <ComboBox x:Name="LangBox" Width="240" HorizontalAlignment="Left"
                                           SelectionChanged="Lang_Changed"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Запуск}"/>
-                                <CheckBox x:Name="AutostartBox" Content="{local:Tr Запускать вместе с Windows}"
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.startup}"/>
+                                <CheckBox x:Name="AutostartBox" Content="{local:Tr ui.start_with_windows}"
                                           Click="Autostart_Click"/>
                                 <TextBlock x:Name="AutostartHint" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
                                            Foreground="{DynamicResource TextSecondary}"/>
@@ -122,8 +122,8 @@
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Меню Проводника}"/>
-                                <CheckBox x:Name="ExplorerBox" Content="{local:Tr Пункт «Создать → Попап» в контекстном меню}"
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.explorer_menu}"/>
+                                <CheckBox x:Name="ExplorerBox" Content="{local:Tr ui.new_popup_item_in_the_context_menu}"
                                           Click="Explorer_Click"/>
                                 <TextBlock x:Name="ExplorerHint" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
                                            Foreground="{DynamicResource TextSecondary}"/>
@@ -137,8 +137,8 @@
                     <StackPanel>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Файлы с рабочего стола}"/>
-                                <CheckBox x:Name="VaultBox" Content="{local:Tr Переносить файлы и папки в папку попапа}"
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.files_from_the_desktop}"/>
+                                <CheckBox x:Name="VaultBox" Content="{local:Tr ui.move_files_and_folders_into_the_popup_folder}"
                                           Click="Vault_Click"/>
                                 <Grid Margin="0,10,0,0">
                                     <Grid.ColumnDefinitions>
@@ -147,8 +147,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="VaultPath" IsReadOnly="True"/>
-                                    <Button Grid.Column="1" Margin="8,0,0,0" Content="{local:Tr Изменить}" Click="VaultChange_Click"/>
-                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="{local:Tr Открыть}" Click="VaultOpen_Click"/>
+                                    <Button Grid.Column="1" Margin="8,0,0,0" Content="{local:Tr ui.change}" Click="VaultChange_Click"/>
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="{local:Tr ui.open}" Click="VaultOpen_Click"/>
                                 </Grid>
                                 <TextBlock x:Name="VaultHint" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="12"
                                            Foreground="{DynamicResource TextSecondary}"/>
@@ -194,25 +194,25 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Тема}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.theme}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="ModeAuto" Style="{StaticResource PillRadio}" GroupName="mode"
-                                                     Content="{local:Tr Авто}" Margin="0,0,6,0" Checked="Mode_Changed"/>
+                                                     Content="{local:Tr ui.auto}" Margin="0,0,6,0" Checked="Mode_Changed"/>
                                         <RadioButton x:Name="ModeLight" Style="{StaticResource PillRadio}" GroupName="mode"
-                                                     Content="{local:Tr Светлая}" Margin="0,0,6,0" Checked="Mode_Changed"/>
+                                                     Content="{local:Tr ui.light}" Margin="0,0,6,0" Checked="Mode_Changed"/>
                                         <RadioButton x:Name="ModeDark" Style="{StaticResource PillRadio}" GroupName="mode"
-                                                     Content="{local:Tr Тёмная}" Checked="Mode_Changed"/>
+                                                     Content="{local:Tr ui.dark}" Checked="Mode_Changed"/>
                                     </StackPanel>
                                     <TextBlock x:Name="ModeHint" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12"
                                                Foreground="{DynamicResource TextTertiary}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Цвета текста и значков}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.text_and_icon_colors}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <local:ColorPickerButton x:Name="TextPick" Margin="0,0,8,0" ColorChanged="Colors_Changed"
-                                                                 ToolTip="{local:Tr Цвет текста}"/>
+                                                                 ToolTip="{local:Tr ui.text_color}"/>
                                         <local:ColorPickerButton x:Name="IconPick" ColorChanged="Colors_Changed"
-                                                                 ToolTip="{local:Tr Цвет значков}"/>
+                                                                 ToolTip="{local:Tr ui.icon_color}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -235,26 +235,26 @@
                                 <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,10">
                                     <TextBlock x:Name="BuiltinHint" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                                                Foreground="{DynamicResource TextSecondary}"/>
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Название}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.name}"/>
                                     <TextBox x:Name="NameBox" TextChanged="Name_Changed" Padding="10,7"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,10">
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Шрифт}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.font}"/>
                                     <ComboBox x:Name="FontBox" SelectionChanged="Font_Changed"/>
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,10">
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Заливка}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.fill}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="ModeGradient" Style="{StaticResource PillRadio}" GroupName="fill"
-                                                     Content="{local:Tr Градиент}" Margin="0,0,8,0" Checked="Fill_Changed"/>
+                                                     Content="{local:Tr ui.gradient}" Margin="0,0,8,0" Checked="Fill_Changed"/>
                                         <RadioButton x:Name="ModeSolid" Style="{StaticResource PillRadio}" GroupName="fill"
-                                                     Content="{local:Tr Один цвет}" Checked="Fill_Changed"/>
+                                                     Content="{local:Tr ui.solid_color}" Checked="Fill_Changed"/>
                                     </StackPanel>
                                 </StackPanel>
 
                                 <StackPanel Grid.Row="2" Grid.Column="2">
-                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr Цвета заливки}"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.fill_colors}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <local:ColorPickerButton x:Name="Fill1Pick" Margin="0,0,8,0" ColorChanged="Colors_Changed"/>
                                         <local:ColorPickerButton x:Name="Fill2Pick" ColorChanged="Colors_Changed"/>
@@ -280,18 +280,18 @@
                     <StackPanel>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Версия}"/>
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.version}"/>
                                 <TextBlock x:Name="VersionText" FontSize="15" Margin="0,0,0,14"/>
-                                <Button x:Name="UpdateBtn" HorizontalAlignment="Left" Content="{local:Tr Проверить обновления}"
+                                <Button x:Name="UpdateBtn" HorizontalAlignment="Left" Content="{local:Tr ui.check_for_updates}"
                                         Click="Update_Click"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr Удаление}"/>
+                                <TextBlock Style="{StaticResource Label}" Text="{local:Tr ui.uninstall}"/>
                                 <TextBlock x:Name="UninstallHint" TextWrapping="Wrap" Margin="0,0,0,14"
                                            Foreground="{DynamicResource TextSecondary}"/>
-                                <Button HorizontalAlignment="Left" Content="{local:Tr Удалить приложение}" Click="Uninstall_Click"
+                                <Button HorizontalAlignment="Left" Content="{local:Tr ui.uninstall_the_app}" Click="Uninstall_Click"
                                         Foreground="{DynamicResource Danger}"/>
                             </StackPanel>
                         </Border>

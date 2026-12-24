@@ -46,7 +46,7 @@ public sealed class HostCoordinator : IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             App.LogError(ex);
-            Dlg.Show(null, L.T("Не удалось выполнить действие:") + "\n" + ex.Message, "Folder Popup");
+            Dlg.Show(null, L.T("ui.could_not_complete_the_action") + "\n" + ErrorText.Of(ex), "Folder Popup");
         }
     }
 
@@ -66,11 +66,11 @@ public sealed class HostCoordinator : IDisposable
     void NewPopup()
     {
         var s = AppServices.Instance;
-        var name = Prompt.Ask(null, L.T("Название попапа"));
+        var name = Prompt.Ask(null, L.T("ui.popup_name"));
         if (name == null) return;
-        const string busy = "На рабочем столе уже есть другой ярлык с таким именем. Выберите другое название.";
+        const string busy = "ui.there_is_already_another_shortcut_with_this_name_on_the_desktop_choo";
         if (s.Shortcuts.NameBusy(name.Trim())) { Dlg.Show(null, L.T(busy), "Folder Popup"); return; }
-        var p = s.Popups.Create(name);
+        var p = s.CreatePopup(name);
         if (!s.Shortcuts.Create(p, s.Icons.BuildDesktopIcon(p))) Dlg.Show(null, L.T(busy), "Folder Popup");
         _main?.Reload(p.Id);
     }
@@ -81,7 +81,7 @@ public sealed class HostCoordinator : IDisposable
         var popup = c.Paths.Count == 1 ? LegacyImporter.ImportOne(AppServices.Instance, c.Paths[0]) : null;
         if (popup == null)
         {
-            Dlg.Show(null, L.T("Попап не найден. Откройте Folder Popup и нажмите «Создать / обновить ярлыки»."), "Folder Popup");
+            Dlg.Show(null, L.T("ui.popup_not_found_open_folder_popup_and_click_create_update_shortcuts"), "Folder Popup");
             return;
         }
         c.PopupId = popup.Id; c.Paths = new System.Collections.Generic.List<string>();
@@ -100,7 +100,7 @@ public sealed class HostCoordinator : IDisposable
         var popup = AppServices.Instance.Repo.Load(id);
         if (popup == null)
         {
-            Dlg.Show(null, L.T("Попап не найден. Возможно, он был удалён."), "Folder Popup");
+            Dlg.Show(null, L.T("ui.popup_not_found_it_may_have_been_deleted"), "Folder Popup");
             return;
         }
         var win = new PopupWindow(new PopupSession(AppServices.Instance, popup), c.CursorX, c.CursorY);
@@ -127,14 +127,14 @@ public sealed class HostCoordinator : IDisposable
         NativeApp.SetForegroundWindow(new WindowInteropHelper(_owner).Handle);   // иначе меню не закроется щелчком снаружи
 
         var m = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
-        m.Items.Add(Item(L.T("Открыть программу"), "", () => ShowMain()));
-        m.Items.Add(Item(L.T("Настройки"), "", () => { ShowMain(); _main?.OpenSettings(); }));
+        m.Items.Add(Item(L.T("ui.open_the_program"), "", () => ShowMain()));
+        m.Items.Add(Item(L.T("ui.settings"), "", () => { ShowMain(); _main?.OpenSettings(); }));
         var last = LastUndoable();
-        var undo = Item(L.T("Отменить последнее действие"), "", UndoLast);
+        var undo = Item(L.T("ui.undo_last_action"), "", UndoLast);
         undo.IsEnabled = last != null;
         m.Items.Add(undo);
         m.Items.Add(new Separator());
-        m.Items.Add(Item(L.T("Выход"), "", () => _app.Shutdown()));
+        m.Items.Add(Item(L.T("ui.exit"), "", () => _app.Shutdown()));
         m.Closed += (_, _) => _owner?.Hide();
         m.IsOpen = true;
     }

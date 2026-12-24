@@ -49,32 +49,41 @@ public partial class SettingsWindow : Window
         WindowBackdrop.Attach(this);
         VersionText.Text = "Folder Popup " + UpdateFlow.Current + (Config.Portable ? "  (portable)" : "");
         UninstallHint.Text = FindUninstaller() != null
-            ? L.T("Откроется программа удаления Windows.")
-            : L.T("Это портативная копия: будут удалены ярлыки попапов и данные программы. Сам файл программы удалите вручную.");
-        BuiltinHint.Text = L.T("Встроенный пресет изменить нельзя. Нажмите «+», чтобы создать свою копию.");
-        SectionTitle.Text = L.T("Основные");
+            ? L.T("ui.the_windows_uninstaller_will_open")
+            : L.T("ui.this_is_a_portable_copy_popup_shortcuts_and_the_program_s_data_will");
+        BuiltinHint.Text = L.T("ui.built_in_presets_can_t_be_edited_click_to_create_your_own_copy");
+        SectionTitle.Text = L.T("ui.general");
 
-        var langs = new List<(string id, string text)> { ("auto", L.T("Авто")), ("ru", "Русский"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("zh", "中文（简体）"), ("su", "Русский (номенклатурный)") };
-        if (L.TestLanguageEnabled) langs.Add(("test", "ЩЩЩ (тест длины текста)"));
+        var langs = new List<(string id, string text)>
+        {
+            ("auto", L.T("ui.auto")),
+            ("ru", L.T("ui.language_russian")),
+            ("en", L.T("ui.language_english")),
+            ("fr", L.T("ui.language_french")),
+            ("de", L.T("ui.language_german")),
+            ("zh", L.T("ui.language_chinese_simplified")),
+            ("su", L.T("ui.language_su"))
+        };
+        if (L.TestLanguageEnabled) langs.Add(("test", L.T("ui.test_language_label")));
         foreach (var (id, text) in langs)
             LangBox.Items.Add(new ComboBoxItem { Content = text, Tag = id });
         LangBox.SelectedIndex = Math.Max(0, langs.FindIndex(l => l.id == AppSettings.Current.Language));
 
         AutostartBox.IsChecked = FolderPopup.Infrastructure.Windows.Autostart.IsEnabled();
-        AutostartHint.Text = L.T("Программа тихо работает в трее: попапы открываются мгновенно.");
+        AutostartHint.Text = L.T("ui.the_program_runs_quietly_in_the_tray_so_popups_open_instantly");
         VaultBox.IsChecked = AppSettings.Current.VaultEnabled;
         ShowVault();
         ExplorerBox.IsChecked = FolderPopup.Infrastructure.Windows.ExplorerNewMenu.IsEnabled();
-        ExplorerHint.Text = L.T("В меню «Создать» (правая кнопка на рабочем столе или в папке) появится пункт «Попап»: он спросит название и создаст попап с ярлыком на рабочем столе. Файлы при этом не создаются. Если переместить программу, выключите пункт и включите снова.");
-        ModeHint.Text = L.T("Светлая или тёмная тема не зависит от стиля. «Авто» следует настройке Windows.");
-        StyleHint.Text = L.T("Стиль задаёт форму и поведение элементов: скругления, рамки, анимации и фон окон. Цвета берутся из темы, их стиль не меняет.");
+        ExplorerHint.Text = L.T("ui.the_new_menu_right_click_on_the_desktop_or_in_a_folder_will_get_a_po");
+        ModeHint.Text = L.T("ui.the_light_or_dark_theme_is_independent_of_the_style_auto_follows_the");
+        StyleHint.Text = L.T("ui.the_style_sets_the_shape_and_behavior_of_elements_corner_radii_borde");
         ModeAuto.IsChecked = AppSettings.Current.ThemeMode is not ("light" or "dark");
         ModeLight.IsChecked = AppSettings.Current.ThemeMode == "light";
         ModeDark.IsChecked = AppSettings.Current.ThemeMode == "dark";
         BuildStylePage();
         BuildBackgroundPage();
         BuildHelpPage();
-        VaultHint.Text = L.T("Файлы и папки, перетащенные с рабочего стола на попап, переносятся в папку с названием попапа (Shift при перетаскивании оставляет на месте). Они не удаляются: вернуть на рабочий стол можно через меню. Удаление программы эту папку не трогает.");
+        VaultHint.Text = L.T("ui.files_and_folders_dragged_from_the_desktop_onto_a_popup_are_moved_to");
 
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); AppSettings.Current.Save(); };
         BuildRibbon();
@@ -88,10 +97,10 @@ public partial class SettingsWindow : Window
 
     (RadioButton tab, ScrollViewer page, string title, string key)[] Tabs() => new[]
     {
-        (TabGeneral, PageGeneral, "Основные", "general"), (TabFiles, PageFiles, "Файлы", "files"),
-        (TabStyle, PageStyle, "Стиль", "style"), (TabTheme, PageTheme, "Тема", "theme"),
-        (TabBackground, PageBackground, "Фон", "background"), (TabHelp, PageHelp, "Справка", "help"),
-        (TabAbout, PageAbout, "О программе", "about")
+        (TabGeneral, PageGeneral, "ui.general", "general"), (TabFiles, PageFiles, "ui.files", "files"),
+        (TabStyle, PageStyle, "ui.style", "style"), (TabTheme, PageTheme, "ui.theme", "theme"),
+        (TabBackground, PageBackground, "ui.background", "background"), (TabHelp, PageHelp, "ui.help", "help"),
+        (TabAbout, PageAbout, "ui.about", "about")
     };
 
     void SelectTab(string key)
@@ -163,7 +172,7 @@ public partial class SettingsWindow : Window
         if (!FolderPopup.Infrastructure.Windows.Autostart.Set(on, AppServices.ExePath))
         {
             AutostartBox.IsChecked = !on;
-            Dlg.Show(this, L.T("Не удалось изменить автозапуск."), "Folder Popup");
+            Dlg.Show(this, L.T("ui.could_not_change_autostart"), "Folder Popup");
         }
     }
 
@@ -178,17 +187,17 @@ public partial class SettingsWindow : Window
         _busy = true;   // окно выбора папки не должно закрыть настройки
         try
         {
-            var dir = DropDialogs.PickFolder(this, AppServices.VaultRoot(), L.T("Куда складывать файлы попапов"));
+            var dir = DropDialogs.PickFolder(this, AppServices.VaultRoot(), L.T("ui.where_to_put_popup_files"));
             if (dir == null) return;
             if (!AppServices.Instance.Policy.IsAllowed(dir))
             {
-                Dlg.Show(this, L.T("Это защищённое место: выберите обычную папку, например в профиле пользователя."), "Folder Popup");
+                Dlg.Show(this, L.T("ui.this_is_a_protected_location_choose_a_regular_folder_for_example_in"), "Folder Popup");
                 return;
             }
             AppSettings.Current.VaultRoot = dir;
             AppSettings.Current.Save();
             ShowVault();
-            Dlg.Show(this, L.T("Уже перенесённые файлы остаются в прежней папке; новые пойдут в выбранную."), "Folder Popup");
+            Dlg.Show(this, L.T("ui.files_already_moved_stay_in_the_old_folder_new_ones_go_to_the_chosen"), "Folder Popup");
         }
         finally { _busy = false; }
     }
@@ -201,7 +210,7 @@ public partial class SettingsWindow : Window
             Directory.CreateDirectory(dir);
             FolderPopup.Infrastructure.Windows.WindowsProcessLauncher.OpenPath(dir);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Dlg.Show(this, ex.Message, "Folder Popup"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Dlg.Show(this, ErrorText.Of(ex), "Folder Popup"); }
     }
 
     async void Update_Click(object sender, RoutedEventArgs e)
@@ -246,7 +255,7 @@ public partial class SettingsWindow : Window
             var unins = FindUninstaller();
             if (unins != null)
             {
-                if (Dlg.Show(this, L.T("Удалить Folder Popup с этого компьютера?"), "Folder Popup",
+                if (Dlg.Show(this, L.T("ui.remove_folder_popup_from_this_computer"), "Folder Popup",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 _noSave = true;
                 Process.Start(new ProcessStartInfo(unins) { UseShellExecute = true });
@@ -255,13 +264,13 @@ public partial class SettingsWindow : Window
             }
 
             if (Dlg.Show(this,
-                    L.T("Удалить ярлыки всех попапов с рабочего стола и данные программы (попапы, настройки)?\nЭто нельзя отменить. Файлы и программы, на которые ссылались попапы, не изменятся.") + "\n" + L.T("Папка с перенесёнными файлами остаётся на диске."),
+                    L.T("ui.delete_all_popup_shortcuts_from_the_desktop_and_the_program_s_data_p") + "\n" + L.T("ui.the_folder_with_moved_files_stays_on_disk"),
                     "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
             _noSave = true;   // иначе при закрытии настройки создались бы заново
             try { AppServices.Instance.Shortcuts.DeleteAllOurs(); } catch { }
             try { Directory.Delete(Config.Dir, true); } catch { }
-            Dlg.Show(this, L.T("Готово. Осталось удалить сам файл программы вручную."), "Folder Popup");
+            Dlg.Show(this, L.T("ui.done_all_that_s_left_is_to_delete_the_program_file_yourself"), "Folder Popup");
             System.Windows.Application.Current.Shutdown();
         }
         finally { _busy = false; }
@@ -324,7 +333,7 @@ public partial class SettingsWindow : Window
                 Style = (Style)FindResource("TitleBtn"), Content = "", Width = 22, Height = 22, FontSize = 9,
                 Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 5, 0),
-                Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), ToolTip = L.T("Удалить пресет")
+                Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), ToolTip = L.T("ui.delete_preset")
             };
             // у кнопки из стиля нет своего фона: кладём её на тёмный кружок
             var wrap = new Border
@@ -364,7 +373,7 @@ public partial class SettingsWindow : Window
 
         var name = new TextBlock
         {
-            Text = L.T("Новый пресет"), FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
+            Text = L.T("ui.new_preset"), FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
             TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
         };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
@@ -430,7 +439,7 @@ public partial class SettingsWindow : Window
 
     string NewName()
     {
-        var baseName = L.T("Мой пресет");
+        var baseName = L.T("ui.my_preset");
         var names = AppSettings.Current.Themes.Select(t => t.Name).ToHashSet();
         if (!names.Contains(baseName)) return baseName;
         int n = 2;
@@ -453,7 +462,7 @@ public partial class SettingsWindow : Window
     void FillFonts()
     {
         var culture = XmlLanguage.GetLanguage(CultureInfo.CurrentUICulture.Name);
-        var list = new List<FontEntry> { new(L.T("По умолчанию"), "", new FontFamily("Segoe UI")) };
+        var list = new List<FontEntry> { new(L.T("ui.default"), "", new FontFamily("Segoe UI")) };
         foreach (var f in Fonts.SystemFontFamilies.OrderBy(f => f.Source, StringComparer.CurrentCultureIgnoreCase))
         {
             var shown = f.FamilyNames.TryGetValue(culture, out var n) ? n : f.Source;

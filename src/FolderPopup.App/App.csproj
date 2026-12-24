@@ -17,6 +17,12 @@
     <Resource Include="app.ico" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Presentation/Localization/Strings/*.json"
+                      LogicalName="FolderPopup.Localization.Strings.%(Filename).json" />
+    <EmbeddedResource Include="Presentation/Localization/Raw/*.json"
+                      LogicalName="FolderPopup.Localization.Raw.%(Filename).json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\FolderPopup.Application\Application.csproj" />
     <ProjectReference Include="..\FolderPopup.Infrastructure\Infrastructure.csproj" />
     <ProjectReference Include="..\FolderPopup.Infrastructure.Windows\Infrastructure.Windows.csproj" />

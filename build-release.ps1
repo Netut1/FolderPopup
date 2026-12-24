@@ -1,7 +1,7 @@
 ﻿<#
   Сборка релиза Folder Popup: тесты, публикация x64 и x86, портативный архив и установщик.
   Запуск из папки решения:   powershell -ExecutionPolicy Bypass -File .\build-release.ps1
-  Параметры:  -Version 1.3.0     (по умолчанию берётся из Directory.Build.props)
+  Параметры:  -Version 1.4.3     (по умолчанию берётся из Directory.Build.props)
               -Iscc "C:\...\ISCC.exe"   (по умолчанию ищется в обычных местах и в PATH)
               -NoR2R             (без ReadyToRun: быстрее собирается, но чуть медленнее первый запуск)
               -SkipTests, -SkipInstaller

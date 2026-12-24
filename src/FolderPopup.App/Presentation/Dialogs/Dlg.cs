@@ -107,17 +107,17 @@ public static class Dlg
         switch (buttons)
         {
             case MessageBoxButton.OK:
-                Add(L.T("OK"), MessageBoxResult.OK, true, true); break;
+                Add(L.T("ui.ok"), MessageBoxResult.OK, true, true); break;
             case MessageBoxButton.OKCancel:
-                Add(L.T("OK"), MessageBoxResult.OK, true, false);
-                Add(L.T("Отмена"), MessageBoxResult.Cancel, false, true); break;
+                Add(L.T("ui.ok"), MessageBoxResult.OK, true, false);
+                Add(L.T("ui.cancel"), MessageBoxResult.Cancel, false, true); break;
             case MessageBoxButton.YesNo:
-                Add(L.T("Да"), MessageBoxResult.Yes, true, false);
-                Add(L.T("Нет"), MessageBoxResult.No, false, true); break;
+                Add(L.T("ui.yes"), MessageBoxResult.Yes, true, false);
+                Add(L.T("ui.no"), MessageBoxResult.No, false, true); break;
             case MessageBoxButton.YesNoCancel:
-                Add(L.T("Да"), MessageBoxResult.Yes, true, false);
-                Add(L.T("Нет"), MessageBoxResult.No, false, false);
-                Add(L.T("Отмена"), MessageBoxResult.Cancel, false, true); break;
+                Add(L.T("ui.yes"), MessageBoxResult.Yes, true, false);
+                Add(L.T("ui.no"), MessageBoxResult.No, false, false);
+                Add(L.T("ui.cancel"), MessageBoxResult.Cancel, false, true); break;
         }
 
         Attach(w);

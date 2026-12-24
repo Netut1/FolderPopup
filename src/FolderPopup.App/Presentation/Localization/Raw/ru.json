@@ -1,0 +1,8 @@
+{
+  "accessibility.popup.back": "Вернуться к содержимому попапа",
+  "accessibility.popup.open_explorer": "Открыть папку попапа в Проводнике",
+  "accessibility.popup.pin": "Закрепить окно попапа, чтобы оно не закрывалось при потере фокуса",
+  "accessibility.popup.page": "Страница {0} из {1}",
+  "accessibility.popup.items": "Содержимое попапа: {0}",
+  "accessibility.item.missing": "Элемент не найден"
+}

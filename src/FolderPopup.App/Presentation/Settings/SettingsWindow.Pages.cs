@@ -20,12 +20,12 @@ public partial class SettingsWindow
     {
         bool on = ExplorerBox.IsChecked == true;
         bool ok = true;
-        if (on) ok = FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Enable(AppServices.ExePath, L.T("Попап"));
+        if (on) ok = FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Enable(AppServices.ExePath, L.T("ui.popup"));
         else FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Disable();
         if (!ok)
         {
             ExplorerBox.IsChecked = !on;
-            Dlg.Show(this, L.T("Не удалось изменить меню проводника."), "Folder Popup");
+            Dlg.Show(this, L.T("ui.could_not_change_the_explorer_menu"), "Folder Popup");
             return;
         }
         AppSettings.Current.ExplorerNew = on;
@@ -93,8 +93,8 @@ public partial class SettingsWindow
 
         var body = new StackPanel { Width = 214 };
         body.Children.Add(preview);
-        body.Children.Add(Txt(L.T(st.Name), 14, false, FontWeights.SemiBold, new Thickness(0, 0, 0, 3)));
-        body.Children.Add(Txt(L.T(st.Description), 11));
+        body.Children.Add(Txt(L.T(st.NameKey), 14, false, FontWeights.SemiBold, new Thickness(0, 0, 0, 3)));
+        body.Children.Add(Txt(L.T(st.DescriptionKey), 11));
 
         var tile = new Border
         {
@@ -102,7 +102,7 @@ public partial class SettingsWindow
             BorderThickness = new Thickness(2), Tag = st.Id, Background = Brushes.Transparent
         };
         tile.SetResourceReference(Border.CornerRadiusProperty, "RCard");
-        System.Windows.Automation.AutomationProperties.SetName(tile, L.T(st.Name));
+        System.Windows.Automation.AutomationProperties.SetName(tile, L.T(st.NameKey));
         tile.MouseLeftButtonUp += (_, _) =>
         {
             AppSettings.Current.StyleId = st.Id;
@@ -128,10 +128,10 @@ public partial class SettingsWindow
     void BuildBackgroundPage()
     {
         BgPanel.Children.Clear();
-        BgPanel.Children.Add(Txt(L.T("Картинка кладётся под содержимое окна. Перед применением показывается предпросмотр. Копия сохраняется в папке программы."), 12, true, null, new Thickness(2, 0, 2, 10)));
+        BgPanel.Children.Add(Txt(L.T("ui.the_picture_goes_under_the_window_content_a_preview_is_shown_before"), 12, true, null, new Thickness(2, 0, 2, 10)));
 
-        BgPanel.Children.Add(Card(BgRow(L.T("Приложение"), L.T("Главное окно, настройки и диалоги"), Backgrounds.KindApp, () => null, () => L.T("Приложение"))));
-        BgPanel.Children.Add(Card(BgRow(L.T("Все попапы"), L.T("Общий фон, если у попапа нет своего"), Backgrounds.KindAll, () => null, () => L.T("Все попапы"))));
+        BgPanel.Children.Add(Card(BgRow(L.T("ui.application"), L.T("ui.main_window_settings_and_dialogs"), Backgrounds.KindApp, () => null, () => L.T("ui.application"))));
+        BgPanel.Children.Add(Card(BgRow(L.T("ui.all_popups"), L.T("ui.shared_background_when_a_popup_has_none_of_its_own"), Backgrounds.KindAll, () => null, () => L.T("ui.all_popups"))));
 
         // отдельный попап: выбор попапа и его картинка
         var popups = new List<(string id, string name)>();
@@ -144,7 +144,7 @@ public partial class SettingsWindow
         string? Sel() => (_bgCombo.SelectedItem as ComboBoxItem)?.Tag as string;
         string SelName() => (_bgCombo.SelectedItem as ComboBoxItem)?.Content as string ?? "";
         var rowHolder = new ContentControl();
-        void Rebuild() { rowHolder.Content = Sel() == null ? Txt(L.T("Попапов пока нет."), 12) : BgRow(L.T("Отдельный попап"), L.T("Свой фон важнее общего"), "popup", Sel, SelName); }
+        void Rebuild() { rowHolder.Content = Sel() == null ? Txt(L.T("ui.background.popup_picker.empty"), 12) : BgRow(L.T("ui.single_popup"), L.T("ui.a_popups_own_background_takes_priority_over_the_shared_one"), "popup", Sel, SelName); }
         _bgCombo.SelectionChanged += (_, _) => Rebuild();
         box.Children.Add(_bgCombo);
         box.Children.Add(rowHolder);
@@ -158,11 +158,11 @@ public partial class SettingsWindow
         var thumb = new Border { Width = 112, Height = 64, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 14, 0), ClipToBounds = true };
         thumb.SetResourceReference(Border.CornerRadiusProperty, "RTitleBtn");
         thumb.SetResourceReference(Border.BorderBrushProperty, "Divider");
-        var empty = Txt(L.T("Нет картинки"), 11);
+        var empty = Txt(L.T("ui.no_picture"), 11);
         empty.HorizontalAlignment = HorizontalAlignment.Center; empty.VerticalAlignment = VerticalAlignment.Center;
 
-        var pick = new Button { Content = L.T("Выбрать…"), Margin = new Thickness(0, 0, 8, 0) };
-        var clear = new Button { Content = L.T("Убрать") };
+        var pick = new Button { Content = L.T("ui.choose"), Margin = new Thickness(0, 0, 8, 0) };
+        var clear = new Button { Content = L.T("ui.remove") };
         clear.SetResourceReference(Control.ForegroundProperty, "Danger");
 
         void Refresh()
@@ -209,8 +209,8 @@ public partial class SettingsWindow
         {
             var d = new OpenFileDialog
             {
-                Title = L.T("Картинка на фон"),
-                Filter = L.T("Картинки") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" + L.T("Все файлы") + "|*.*"
+                Title = L.T("ui.background_image"),
+                Filter = L.T("ui.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" + L.T("ui.all_files") + "|*.*"
             };
             if (d.ShowDialog(this) != true) return;
             if (!BackgroundPreview.Confirm(this, d.FileName, kind, targetName)) return;
@@ -219,7 +219,7 @@ public partial class SettingsWindow
             refresh();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        { Dlg.Show(this, ex.Message, "Folder Popup"); }
+        { Dlg.Show(this, ErrorText.Of(ex), "Folder Popup"); }
         finally { _busy = false; }
     }
 
@@ -228,33 +228,33 @@ public partial class SettingsWindow
     void BuildHelpPage()
     {
         HelpPanel.Children.Clear();
-        HelpPanel.Children.Add(HelpCard(L.T("Мышь"), new[]
+        HelpPanel.Children.Add(HelpCard(L.T("ui.mouse"), new[]
         {
-            ("Щелчок по ярлыку на рабочем столе", "Открывает попап рядом с курсором; повторный щелчок закрывает его."),
-            ("Щелчок по элементу", "Открывает файл, папку или приложение."),
-            ("Правая кнопка мыши", "Меню элемента: переименовать, скрыть, вернуть на рабочий стол, свойства, сжать."),
-            ("Перетаскивание на попап", "Добавляет файл, папку или программу. Shift: не переносить файл с рабочего стола."),
-            ("Перетаскивание из попапа", "Выносит файл в другую папку или на рабочий стол."),
-            ("Колесо мыши", "Листает страницы попапа."),
-            ("Значок в трее", "Левая кнопка открывает главное окно, правая показывает меню: отмена последнего действия, настройки, выход."),
+            ("ui.help.mouse.desktop_shortcut_click", "ui.help.mouse.desktop_shortcut_click.description"),
+            ("ui.help.mouse.item_click", "ui.help.mouse.item_click.description"),
+            ("ui.help.mouse.right_click", "ui.help.mouse.right_click.description"),
+            ("ui.help.mouse.drag_to_popup", "ui.help.mouse.drag_to_popup.description"),
+            ("ui.help.mouse.drag_from_popup", "ui.help.mouse.drag_from_popup.description"),
+            ("ui.help.mouse.wheel", "ui.help.mouse.wheel.description"),
+            ("ui.help.mouse.tray_icon", "ui.help.mouse.tray_icon.description"),
         }));
-        HelpPanel.Children.Add(HelpCard(L.T("Клавиатура в попапе"), new[]
+        HelpPanel.Children.Add(HelpCard(L.T("ui.keyboard_in_a_popup"), new[]
         {
-            ("Стрелки", "Перемещают выбор по ячейкам; на краю страницы листают дальше."),
-            ("Enter или Пробел", "Открыть выбранный элемент."),
-            ("F2", "Переименовать выбранный элемент."),
-            ("Клавиша «Меню» или Shift+F10", "Контекстное меню выбранного элемента."),
-            ("Backspace или Alt+←", "Подняться на уровень выше внутри папки."),
-            ("Esc", "Подняться на уровень выше; из корня закрывает попап."),
-            ("Home, End", "К первой и последней ячейке страницы."),
-            ("Page Up, Page Down", "Предыдущая и следующая страница."),
-            ("Tab", "Переход между кнопками и ячейками."),
+            ("ui.help.keyboard.arrows", "ui.help.keyboard.arrows.description"),
+            ("ui.help.keyboard.enter_space", "ui.help.keyboard.enter_space.description"),
+            ("ui.help.keyboard.f2", "ui.help.keyboard.f2.description"),
+            ("ui.help.keyboard.context_menu", "ui.help.keyboard.context_menu.description"),
+            ("ui.help.keyboard.backspace", "ui.help.keyboard.backspace.description"),
+            ("ui.help.keyboard.escape", "ui.help.keyboard.escape.description"),
+            ("ui.help.keyboard.home_end", "ui.help.keyboard.home_end.description"),
+            ("ui.help.keyboard.page_navigation", "ui.help.keyboard.page_navigation.description"),
+            ("ui.help.keyboard.tab", "ui.help.keyboard.tab.description"),
         }));
-        HelpPanel.Children.Add(HelpCard(L.T("Главное окно"), new[]
+        HelpPanel.Children.Add(HelpCard(L.T("ui.main_window"), new[]
         {
-            ("Правая кнопка по попапу или элементу", "Меню действий: переименовать (в том числе файл на диске), удалить, вернуть на рабочий стол."),
-            ("Esc", "Свернуть боковую панель."),
-            ("Проводник: Создать → Попап", "Быстрое создание попапа из меню правой кнопки (включается в «Основных»)."),
+            ("ui.help.main_window.right_click", "ui.help.main_window.right_click.description"),
+            ("ui.help.main_window.escape", "ui.help.main_window.escape.description"),
+            ("ui.help.main_window.explorer", "ui.help.main_window.explorer.description"),
         }));
     }
 

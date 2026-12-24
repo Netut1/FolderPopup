@@ -125,7 +125,7 @@ public sealed class IconService
         var src = SourceFor(p, it);
         if (src == null)
         {
-            IconLog.Write(it.Kind + " | «" + it.Name + "»: источник иконки не найден (" + it.Target + ")");
+            IconLog.Write(it.Kind + " | «" + it.Name + "»: icon source was not found (" + it.Target + ")");
             return false;
         }
         var bmp = ShellIcon(src, 128);
@@ -167,7 +167,7 @@ public sealed class IconService
         var src = SourceFor(p, it);
         if (src == null)
         {
-            IconLog.Write(it.Kind + " | «" + it.Name + "»: источник иконки не найден (" + it.Target + ")");
+            IconLog.Write(it.Kind + " | «" + it.Name + "»: icon source was not found (" + it.Target + ")");
             return false;
         }
         var bmp = ShellIcon(src, 128);

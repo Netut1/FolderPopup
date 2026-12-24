@@ -4,9 +4,14 @@ using System.Linq;
 
 namespace FolderPopup.Domain
 {
+    public enum DomainErrorCode { InvalidName, ItemNotFound }
+
     public sealed class DomainException : Exception
     {
-        public DomainException(string message) : base(message) { }
+        public DomainException(DomainErrorCode code, string? detail = null) : base(detail ?? code.ToString())
+        { Code = code; }
+
+        public DomainErrorCode Code { get; }
     }
 
     /// <summary>
@@ -45,7 +50,7 @@ namespace FolderPopup.Domain
         public void Rename(string name)
         {
             var p = PopupName.Check(name);
-            if (p != NameProblem.None) throw new DomainException("Недопустимое имя: " + p);
+            if (p != NameProblem.None) throw new DomainException(DomainErrorCode.InvalidName, p.ToString());
             Name = name.Trim();
         }
 
@@ -77,7 +82,7 @@ namespace FolderPopup.Domain
         /// <summary>Переставляет элемент на позицию index (после удаления из старой).</summary>
         public void Move(string itemId, int index)
         {
-            var it = Find(itemId) ?? throw new DomainException("Элемент не найден");
+            var it = Find(itemId) ?? throw new DomainException(DomainErrorCode.ItemNotFound);
             _items.Remove(it);
             _items.Insert(Math.Max(0, Math.Min(index, _items.Count)), it);
         }

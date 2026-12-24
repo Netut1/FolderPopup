@@ -40,7 +40,7 @@ public static class DropDialogs
             b.Click += (_, _) => { result = id; w.Close(); };
             panel.Children.Add(b);
         }
-        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true };
+        var cancel = new Button { Content = L.T("ui.cancel"), IsCancel = true };
         cancel.Click += (_, _) => { result = 0; w.Close(); };
         panel.Children.Add(cancel);
 
@@ -60,14 +60,14 @@ public static class DropDialogs
     // Один раз объясняем, что произойдёт с файлами с рабочего стола
     public static VaultChoice AskVault(Window? owner, string vaultDir, bool desktopInOneDrive)
     {
-        string text = L.F("Файлы и папки с рабочего стола будут перенесены в папку попапа:\n{0}\n\nИх можно вернуть на рабочий стол в любой момент, действие можно отменить. Программы и ярлыки остаются на месте.", vaultDir);
+        string text = L.F("ui.files_and_folders_from_the_desktop_will_be_moved_to_the_popup_folder", vaultDir);
         if (desktopInOneDrive)
-            text += "\n\n" + L.T("Внимание: рабочий стол синхронизируется с OneDrive. Перенесённые файлы выйдут из облака и его резервной копии.");
+            text += "\n\n" + L.T("ui.note_your_desktop_is_synced_with_onedrive_moved_files_will_leave_the");
 
         return Choose(owner, "Folder Popup", text,
-            (L.T("Переносить в эту папку"), 1, true, null),
-            (L.T("Выбрать другую папку…"), 3, false, null),
-            (L.T("Ничего не переносить, только ссылки"), 2, false, null)) switch
+            (L.T("ui.move_to_this_folder"), 1, true, null),
+            (L.T("ui.choose_another_folder"), 3, false, null),
+            (L.T("ui.do_not_move_anything_links_only"), 2, false, null)) switch
         {
             1 => VaultChoice.Move,
             2 => VaultChoice.KeepAlways,
@@ -79,11 +79,11 @@ public static class DropDialogs
     // Ярлыки с рабочего стола: программа, на которую они ссылаются, добавляется в попап, а сам ярлык можно убрать
     public static ShortcutChoice AskShortcuts(Window? owner, IList<string> names)
     {
-        string what = names.Count == 1 ? "«" + names[0] + "»" : L.F("ярлыков: {0}", names.Count);
-        string text = L.F("Добавляется в попап: {0}.\nПрограмма, на которую ссылается ярлык, окажется в попапе. Что сделать с самим ярлыком на рабочем столе?", what);
+        string what = names.Count == 1 ? "«" + names[0] + "»" : L.F("ui.shortcuts_arg0", names.Count);
+        string text = L.F("ui.adding_to_the_popup_arg0_the_program_the_shortcut_points_to_will_be", what);
         return Choose(owner, "Folder Popup", text,
-            (L.T("Убрать ярлык с рабочего стола"), 1, true, L.T("Ярлык попадёт в корзину программы, его можно вернуть")),
-            (L.T("Оставить на рабочем столе"), 2, false, null)) switch
+            (L.T("ui.remove_shortcut_from_desktop"), 1, true, L.T("ui.the_shortcut_goes_to_the_program_s_trash_and_can_be_restored")),
+            (L.T("ui.keep_on_desktop"), 2, false, null)) switch
         {
             1 => ShortcutChoice.Delete,
             2 => ShortcutChoice.Keep,
@@ -94,7 +94,7 @@ public static class DropDialogs
     // Окно выбора папки (проводник)
     public static string? PickFolder(Window? owner, string? lastDir, string? title = null)
     {
-        var d = new OpenFolderDialog { Title = title ?? L.T("Выберите папку") };
+        var d = new OpenFolderDialog { Title = title ?? L.T("ui.choose_a_folder") };
         if (!string.IsNullOrEmpty(lastDir) && Directory.Exists(lastDir)) d.InitialDirectory = lastDir;
         bool? ok = owner != null ? d.ShowDialog(owner) : d.ShowDialog();
         return ok == true ? d.FolderName : null;
@@ -105,11 +105,11 @@ public static class DropDialogs
     {
         var opts = new List<(string label, int id, bool accent, string? tip)>
         {
-            (L.T("На рабочий стол"), 1, true, null)
+            (L.T("ui.to_desktop"), 1, true, null)
         };
-        if (parentName != null) opts.Add((L.F("На уровень выше ({0})", parentName), 2, false, null));
+        if (parentName != null) opts.Add((L.F("ui.one_level_up_arg0", parentName), 2, false, null));
 
-        return Choose(owner, "Folder Popup", L.F("Куда переместить «{0}»?", itemName), opts.ToArray()) switch
+        return Choose(owner, "Folder Popup", L.F("ui.where_should_arg0_go", itemName), opts.ToArray()) switch
         {
             1 => TakeOutChoice.Desktop,
             2 => TakeOutChoice.Up,

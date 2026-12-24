@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FolderPopup.Application;
 using FolderPopup.Domain;
 using FolderPopup.Infrastructure;
@@ -62,6 +63,41 @@ public sealed class AppServices
                                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "FolderPopup");
     }
 
+    /// <summary>
+    /// Единая точка создания попапа. Вместе с записью попапа заранее создаёт его папку
+    /// для оригинальных файлов — независимо от того, создан он из окна или через Проводник.
+    /// </summary>
+    public Popup CreatePopup(string name)
+    {
+        // Сначала отдаём ошибки имени/дубликата основному сервису: не строим путь из некорректного имени.
+        string normalized = (name ?? string.Empty).Trim();
+        if (PopupName.Check(normalized) != NameProblem.None || Popups.NameTaken(normalized))
+            return Popups.Create(name);
+
+        string folder = Vault.FolderFor(normalized);
+        bool existed = Directory.Exists(folder);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            return Popups.Create(name);
+        }
+        catch
+        {
+            // Если создание метаданных не удалось, убираем только созданную нами пустую папку.
+            // Уже существующее хранилище и любые файлы пользователя не затрагиваются.
+            if (!existed)
+            {
+                try
+                {
+                    if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+                        Directory.Delete(folder, false);
+                }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            }
+            throw;
+        }
+    }
+
     /// <summary>Что реально запускать/открывать: копия ярлыка внутри данных попапа, идентификатор «Пуск» или путь.</summary>
     public string RunPath(Popup popup, PopupItem item) => item.Kind switch
     {
@@ -97,13 +133,37 @@ public sealed class AppServices
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
     }
 
+    public List<string> EnsurePopupVaultFolders()
+    {
+        var failed = new List<string>();
+
+        foreach (var popup in Popups.LoadAll().Popups)
+        {
+            try
+            {
+                Directory.CreateDirectory(Vault.FolderFor(popup.Name));
+            }
+            catch (Exception ex) when (ex is IOException
+                or UnauthorizedAccessException
+                or ArgumentException
+                or NotSupportedException
+                or System.Security.SecurityException)
+            {
+                failed.Add(popup.Name);
+            }
+        }
+
+        return failed;
+    }
+
     /// <summary>Привязывает старые ярлыки («--open …», в том числе версии 1.x с путём к папке) к этой программе.</summary>
     public int RepairShortcuts(System.Collections.Generic.ISet<string>? covered = null) =>
-        Shortcuts.RepairAll(arg =>
+        Shortcuts.RepairAll(arg => 
         {
-            var p = FolderPopup.Infrastructure.JsonPopupRepository.IsValidId(arg) ? Repo.Load(arg) : null;
-            return p ?? (Directory.Exists(arg) ? LegacyImporter.ImportOne(this, arg) : null);
-        }, Icons.BuildDesktopIcon, covered);
+           var p = FolderPopup.Infrastructure.JsonPopupRepository.IsValidId(arg) ? Repo.Load(arg) : null;
+           return p ?? (Directory.Exists(arg) ? LegacyImporter.ImportOne(this, arg) : null);
+        }, 
+        Icons.BuildDesktopIcon, covered);
 
     public void RefreshShortcutAsync(Popup popup) => Sta.Run(() => RefreshShortcut(popup));
 }

@@ -87,11 +87,11 @@ public static class DropFlow
                 if (c == DropDialogs.VaultChoice.Cancel) return -1;
                 if (c == DropDialogs.VaultChoice.ChangeFolder)
                 {
-                    var d = DropDialogs.PickFolder(owner, vaultRoot, L.T("Где хранить перенесённые файлы?"));
+                    var d = DropDialogs.PickFolder(owner, vaultRoot, L.T("ui.where_to_keep_moved_files"));
                     if (d == null) continue;
                     if (S.Policy.Check(d) is SafetyVerdict.SystemLocation or SafetyVerdict.OwnData or SafetyVerdict.DriveRoot)
                     {
-                        Dlg.Show(owner, L.T("Эту папку нельзя использовать для хранения."), "Folder Popup");
+                        Dlg.Show(owner, L.T("ui.this_folder_cannot_be_used_for_storage"), "Folder Popup");
                         continue;
                     }
                     st.VaultRoot = d; vaultRoot = d;
@@ -126,9 +126,9 @@ public static class DropFlow
             }
 
         if (res.Failed.Count > 0)
-            Dlg.Show(owner, L.T("Не удалось добавить в попап:") + "\n" + string.Join("\n", res.Failed), "Folder Popup");
+            Dlg.Show(owner, L.T("ui.could_not_add_to_the_popup") + "\n" + string.Join("\n", res.Failed), "Folder Popup");
         if (errors.Count > 0)
-            Dlg.Show(owner, L.T("Не удалось обработать оригиналы (они остались на месте):") + "\n\n" + string.Join("\n", errors), "Folder Popup");
+            Dlg.Show(owner, L.T("ui.could_not_process_the_originals_they_stayed_in_place") + "\n\n" + string.Join("\n", errors), "Folder Popup");
         return added.Count;
     }
 }

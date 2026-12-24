@@ -71,10 +71,10 @@ public partial class MainWindow
 
     MenuItem AddMenu(Action files, Action folders, Action apps)
     {
-        var add = new MenuItem { Header = L.T("Добавить"), Tag = "\uE710" };
-        add.Items.Add(MI(L.T("Папки"), "\uE8B7", folders));
-        add.Items.Add(MI(L.T("Файлы"), "\uE8A5", files));
-        add.Items.Add(MI(L.T("Приложения"), "\uE71D", apps));
+        var add = new MenuItem { Header = L.T("ui.add"), Tag = "\uE710" };
+        add.Items.Add(MI(L.T("ui.folders"), "\uE8B7", folders));
+        add.Items.Add(MI(L.T("ui.files"), "\uE8A5", files));
+        add.Items.Add(MI(L.T("ui.apps"), "\uE71D", apps));
         return add;
     }
 
@@ -86,13 +86,13 @@ public partial class MainWindow
             case PopupNode pn:
             {
                 var vault = S.Vault.FolderFor(pn.Name);
-                if (HasVaultFiles(pn.Name)) m.Items.Add(MI(L.T("Открыть папку с файлами"), "\uE838", () => OpenLocation(vault)));
-                m.Items.Add(MI(L.T("Переименовать"), "\uE8AC", () => RenamePopup(pn)));
+                if (HasVaultFiles(pn.Name)) m.Items.Add(MI(L.T("ui.open_files_folder"), "\uE838", () => OpenLocation(vault)));
+                m.Items.Add(MI(L.T("ui.rename"), "\uE8AC", () => RenamePopup(pn)));
                 m.Items.Add(AddMenu(() => AddFiles(pn), () => AddFolder(pn), () => AddApps(pn)));
-                if (HasVaultFiles(pn.Name)) m.Items.Add(MI(L.T("Вернуть файлы на рабочий стол"), "\uE7A7", () => ReturnPopupFiles(pn)));
+                if (HasVaultFiles(pn.Name)) m.Items.Add(MI(L.T("ui.return_files_to_desktop"), "\uE7A7", () => ReturnPopupFiles(pn)));
                 m.Items.Add(new Separator());
-                m.Items.Add(MI(L.T("Удалить попап"), "\uE74D", () => DeletePopup(pn)));
-                m.Items.Add(MI(L.T("Удалить попап мягко"), "\uE7A7", () => SoftDeletePopup(pn)));
+                m.Items.Add(MI(L.T("ui.delete_popup"), "\uE74D", () => DeletePopup(pn)));
+                m.Items.Add(MI(L.T("ui.delete_popup_softly"), "\uE7A7", () => SoftDeletePopup(pn)));
                 break;
             }
             case ItemNode it:
@@ -101,20 +101,20 @@ public partial class MainWindow
                     m.Items.Add(AddMenu(() => AddIntoFolder(it, FolderAdd.Files), () => AddIntoFolder(it, FolderAdd.Folders), () => AddIntoFolder(it, FolderAdd.Apps)));
                 var loc = S.OriginalPath(it.Owner, it.Item);
                 if (loc != null && (File.Exists(loc) || Directory.Exists(loc)))
-                    m.Items.Add(MI(L.T("Открыть расположение"), "\uE838", () => OpenLocation(loc)));
-                m.Items.Add(MI(L.T("Переименовать"), "\uE8AC", () => RenameItem(it)));
+                    m.Items.Add(MI(L.T("ui.open_location"), "\uE838", () => OpenLocation(loc)));
+                m.Items.Add(MI(L.T("ui.rename"), "\uE8AC", () => RenameItem(it)));
                 if (S.Files.CanTouchOriginal(it.Item) && S.Vault.IsInVault(it.Item.Target))
-                    m.Items.Add(MI(L.T("Вернуть на рабочий стол"), "\uE7A7", () => ReturnItem(it)));
+                    m.Items.Add(MI(L.T("ui.return_to_desktop"), "\uE7A7", () => ReturnItem(it)));
                 m.Items.Add(new Separator());
-                m.Items.Add(MI(L.T("Удалить элемент"), "\uE74D", () => RemoveItem(it)));
+                m.Items.Add(MI(L.T("ui.delete_item"), "\uE74D", () => RemoveItem(it)));
                 break;
             }
             case FsNode fn when !fn.IsPlaceholder:
             {
-                m.Items.Add(MI(L.T("Открыть расположение"), "\uE838", () => OpenLocation(fn.Path)));
-                m.Items.Add(MI(L.T("Переименовать"), "\uE8AC", () => RenameNode(fn)));
+                m.Items.Add(MI(L.T("ui.open_location"), "\uE838", () => OpenLocation(fn.Path)));
+                m.Items.Add(MI(L.T("ui.rename"), "\uE8AC", () => RenameNode(fn)));
                 m.Items.Add(new Separator());
-                m.Items.Add(MI(L.T("Убрать из попапа"), "\uE74D", () => HideNode(fn)));
+                m.Items.Add(MI(L.T("ui.remove_from_popup"), "\uE74D", () => HideNode(fn)));
                 break;
             }
         }
@@ -128,8 +128,8 @@ public partial class MainWindow
         try
         {
             if (File.Exists(path) || Directory.Exists(path)) FolderPopup.Infrastructure.Windows.WindowsProcessLauncher.Reveal(path);
-            else Info(L.T("Не найдено:") + "\n" + path);
+            else Info(L.T("ui.error.not_found.prefix") + "\n" + path);
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Info(ex.Message); }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Info(ErrorText.Of(ex)); }
     }
 }

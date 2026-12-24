@@ -41,7 +41,7 @@ public static class LegacyImporter
         try
         {
             var popup = s.Popups.LoadAll().Popups.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase))
-                        ?? s.Popups.Create(name);
+                        ?? s.CreatePopup(name);
 
             var entries = new DirectoryInfo(folder).EnumerateFileSystemInfos()
                 .Where(i => !i.Attributes.HasFlag(FileAttributes.Hidden))

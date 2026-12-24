@@ -44,21 +44,21 @@ public partial class MainWindow
     void Create_Click(object sender, RoutedEventArgs e)
     {
         SetSidebar(false);
-        var name = Prompt.Ask(this, L.T("Название попапа"));
+        var name = Prompt.Ask(this, L.T("ui.popup_name"));
         if (name == null) return;
-        if (S.Shortcuts.NameBusy(name.Trim())) { Info(L.T("На рабочем столе уже есть другой ярлык с таким именем. Выберите другое название.")); return; }
+        if (S.Shortcuts.NameBusy(name.Trim())) { Info(L.T("ui.there_is_already_another_shortcut_with_this_name_on_the_desktop_choo")); return; }
         DomainPopup? p = null;
-        if (!Try(() => p = S.Popups.Create(name))) return;
-        if (!S.Shortcuts.Create(p!, S.Icons.BuildDesktopIcon(p!))) Info(L.T("На рабочем столе уже есть другой ярлык с таким именем. Выберите другое название."));
+        if (!Try(() => p = S.CreatePopup(name))) return;
+        if (!S.Shortcuts.Create(p!, S.Icons.BuildDesktopIcon(p!))) Info(L.T("ui.there_is_already_another_shortcut_with_this_name_on_the_desktop_choo"));
         Reload(p!.Id);
     }
 
     void RenamePopup(PopupNode pn)
     {
-        var name = Prompt.Ask(this, L.T("Новое название"), pn.Name);
+        var name = Prompt.Ask(this, L.T("ui.new_name"), pn.Name);
         if (name == null || name.Trim() == pn.Name) return;
         name = name.Trim();
-        if (S.Shortcuts.NameBusy(name)) { Info(L.T("На рабочем столе уже есть другой ярлык с таким именем. Выберите другое название.")); return; }
+        if (S.Shortcuts.NameBusy(name)) { Info(L.T("ui.there_is_already_another_shortcut_with_this_name_on_the_desktop_choo")); return; }
 
         var old = Fresh(pn.Popup);
         DomainPopup? renamed = null;
@@ -76,7 +76,7 @@ public partial class MainWindow
             S.Shortcuts.Delete(old);   // ярлык со старым именем
             S.Shortcuts.Create(renamed, S.Icons.BuildDesktopIcon(renamed));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { Info(ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { Info(ErrorText.Of(ex)); }
         Reload(renamed.Id);
     }
 
@@ -88,14 +88,14 @@ public partial class MainWindow
         {
             Multiselect = true,
             DereferenceLinks = false,   // ярлыки берём как есть, а не их цели
-            Title = L.T("Что добавить в попап: файлы, программы, ярлыки")
+            Title = L.T("ui.what_to_add_to_the_popup_files_programs_shortcuts")
         };
         if (d.ShowDialog(this) == true) AddPaths(pn, d.FileNames);
     }
 
     void AddFolder(PopupNode pn)
     {
-        var d = new OpenFolderDialog { Multiselect = true, Title = L.T("Какие папки добавить в попап") };
+        var d = new OpenFolderDialog { Multiselect = true, Title = L.T("ui.which_folders_to_add_to_the_popup") };
         if (d.ShowDialog(this) == true) AddPaths(pn, d.FolderNames);
     }
 
@@ -107,7 +107,7 @@ public partial class MainWindow
             if (picked == null || picked.Count == 0) return;
             AddPaths(pn, picked.Select(a => StartAppsCatalog.ParsingName(a.AppId)));
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); Info(ex.Message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); Info(ErrorText.Of(ex)); }
     }
 
     void AddPaths(PopupNode pn, IEnumerable<string> paths)
@@ -130,7 +130,7 @@ public partial class MainWindow
             }));
         S.RefreshShortcutAsync(popup);
         Reload(pn.Id);
-        if (res.Failed.Count > 0) Info(L.T("Не удалось добавить:") + "\n" + string.Join("\n", res.Failed));
+        if (res.Failed.Count > 0) Info(L.T("ui.could_not_add") + "\n" + string.Join("\n", res.Failed));
     }
 
     // Кладёт в реальную папку, на которую ссылается элемент: файлы и папки копируются, у приложений создаются ярлыки
@@ -139,24 +139,24 @@ public partial class MainWindow
         try
         {
             var target = it.Item.Target;
-            if (!Directory.Exists(target)) { Info(L.T("Папка не найдена на диске.")); return; }
-            if (!S.Files.CanTouchOriginal(it.Item)) { Info(L.T("Это защищённое место: сюда программа ничего не кладёт.")); return; }
+            if (!Directory.Exists(target)) { Info(L.T("ui.the_folder_was_not_found_on_disk")); return; }
+            if (!S.Files.CanTouchOriginal(it.Item)) { Info(L.T("ui.this_is_a_protected_location_the_program_puts_nothing_here")); return; }
 
             var errors = new List<string>();
             switch (kind)
             {
                 case FolderAdd.Files:
                 {
-                    var d = new OpenFileDialog { Multiselect = true, DereferenceLinks = false, Title = L.F("Что добавить в папку «{0}»", it.Name) };
+                    var d = new OpenFileDialog { Multiselect = true, DereferenceLinks = false, Title = L.F("ui.what_to_add_to_the_folder_arg0", it.Name) };
                     if (d.ShowDialog(this) != true) return;
                     foreach (var f in d.FileNames)
                         try { File.Copy(f, ShortcutFiles.Unique(target, Path.GetFileNameWithoutExtension(f), Path.GetExtension(f))); }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(Path.GetFileName(f) + ": " + ex.Message); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(Path.GetFileName(f) + ": " + ErrorText.Of(ex)); }
                     break;
                 }
                 case FolderAdd.Folders:
                 {
-                    var d = new OpenFolderDialog { Multiselect = true, Title = L.F("Какие папки добавить в «{0}»", it.Name) };
+                    var d = new OpenFolderDialog { Multiselect = true, Title = L.F("ui.which_folders_to_add_to_arg0", it.Name) };
                     if (d.ShowDialog(this) != true) return;
                     Mouse.OverrideCursor = Cursors.Wait;
                     try
@@ -166,10 +166,10 @@ public partial class MainWindow
                             var name = PathKey.LeafName(dir);
                             try
                             {
-                                if (PathKey.IsInside(target, dir)) throw new IOException(L.T("Нельзя скопировать папку внутрь самой себя."));
+                                if (PathKey.IsInside(target, dir)) throw new IOException(L.T("ui.a_folder_cannot_be_copied_into_itself"));
                                 CopyDir(dir, ShortcutFiles.Unique(target, name.Length > 0 ? name : "folder", ""));
                             }
-                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(name + ": " + ex.Message); }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(name + ": " + ErrorText.Of(ex)); }
                         }
                     }
                     finally { Mouse.OverrideCursor = null; }
@@ -181,14 +181,14 @@ public partial class MainWindow
                     if (picked == null || picked.Count == 0) return;
                     foreach (var a in picked)
                         try { ShortcutFiles.CreateForApp(target, a.Name, "explorer.exe", StartAppsCatalog.ParsingName(a.AppId), ""); }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { errors.Add(a.Name + ": " + ex.Message); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { errors.Add(a.Name + ": " + ErrorText.Of(ex)); }
                     break;
                 }
             }
             Reload(it.Owner.Id, it.Id);
-            if (errors.Count > 0) Info(L.T("Не удалось скопировать:") + "\n" + string.Join("\n", errors));
+            if (errors.Count > 0) Info(L.T("ui.could_not_copy") + "\n" + string.Join("\n", errors));
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); Info(ex.Message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); Info(ErrorText.Of(ex)); }
     }
 
     // Копия папки; вложенные ссылки (junction/symlink) пропускаем, чтобы не уйти копированием по ним за пределы папки
@@ -208,7 +208,7 @@ public partial class MainWindow
     void RenameItem(ItemNode it)
     {
         var canDisk = S.Files.CanTouchOriginal(it.Item);
-        var name = Prompt.AskRename(this, L.T("Новое название"), it.Name, canDisk, out var onDisk);
+        var name = Prompt.AskRename(this, L.T("ui.new_name"), it.Name, canDisk, out var onDisk);
         if (string.IsNullOrWhiteSpace(name) || name.Trim() == it.Name) return;
         var r = new PopupSession(S, Fresh(it.Owner)).Relabel(it.Item, name.Trim(), onDisk && canDisk);
         if (!r.Ok) Info(r.Message);
@@ -218,7 +218,7 @@ public partial class MainWindow
     void RemoveItem(ItemNode it)
     {
         if (S.Files.CanTouchOriginal(it.Item) && S.Vault.IsInVault(it.Item.Target) &&
-            Dlg.Show(this, L.F("«{0}» останется в папке с перенесёнными файлами. Убрать элемент только из попапа?", it.Name),
+            Dlg.Show(this, L.F("ui.arg0_will_stay_in_the_folder_with_moved_files_remove_the_item_from_t", it.Name),
                      "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         var r = new PopupSession(S, Fresh(it.Owner)).RemoveItem(it.Id);   // удаляется только наша запись и наша иконка
         if (!r.Ok) Info(r.Message);
@@ -228,7 +228,7 @@ public partial class MainWindow
     void RenameNode(FsNode n)
     {
         var canDisk = S.Policy.IsAllowed(n.Path);
-        var name = Prompt.AskRename(this, L.T("Новое название"), n.Name, canDisk, out var onDisk);
+        var name = Prompt.AskRename(this, L.T("ui.new_name"), n.Name, canDisk, out var onDisk);
         if (string.IsNullOrWhiteSpace(name) || name.Trim() == n.Name) return;
         name = name.Trim();
         Try(() =>
@@ -259,7 +259,7 @@ public partial class MainWindow
     void ReturnItem(ItemNode it)
     {
         if (Try(() => S.Vault.Return(it.Item.Target, Desktop, detach: true)))
-            Info(L.T("Готово. Файл вернулся на рабочий стол и убран из попапа. Чтобы вернуть его в попап, перетащите файл на попап. «Отменить последнее действие» в трее вернёт и файл, и запись."));
+            Info(L.T("ui.done_the_file_is_back_on_the_desktop_and_removed_from_the_popup_drag"));
         Reload(it.Owner.Id);
     }
 
@@ -281,14 +281,14 @@ public partial class MainWindow
 
     void ReturnPopupFiles(PopupNode pn)
     {
-        if (Dlg.Show(this, L.F("Вернуть все файлы попапа «{0}» на рабочий стол?", pn.Name), "Folder Popup",
+        if (Dlg.Show(this, L.F("ui.return_all_files_of_popup_arg0_to_the_desktop", pn.Name), "Folder Popup",
                      MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         (int moved, List<string> errors) r = (0, new List<string>());
         Mouse.OverrideCursor = Cursors.Wait;
         try { Try(() => r = ReturnAll(pn.Name)); }
         finally { Mouse.OverrideCursor = null; }
         Reload(pn.Id);
-        Info(L.F("Возвращено на рабочий стол: {0}", r.moved) + (r.errors.Count > 0 ? "\n\n" + L.T("Не удалось вернуть:") + "\n" + string.Join("\n", r.errors) : ""));
+        Info(L.F("ui.returned_to_desktop_arg0", r.moved) + (r.errors.Count > 0 ? "\n\n" + L.T("ui.could_not_return") + "\n" + string.Join("\n", r.errors) : ""));
     }
 
     // ---------- удаление попапа ----------
@@ -296,13 +296,13 @@ public partial class MainWindow
     void DeletePopup(PopupNode pn)
     {
         var p = Fresh(pn.Popup);
-        if (Dlg.Show(this, L.F("Удалить попап «{0}» вместе с его иконками и данными?\nФайлы и программы, на которые он ссылается, останутся на месте.", p.Name),
+        if (Dlg.Show(this, L.F("ui.delete_popup_arg0_together_with_its_icons_and_data_the_files_and_pro", p.Name),
                      "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         var links = p.Items.Where(i => i.Kind == ItemKind.Link).ToList();
         if (links.Count > 0)
         {
-            var r = Dlg.Show(this, L.F("В нём есть ярлыки ({0}), которые хранятся только внутри попапа. Вернуть их на рабочий стол?", links.Count),
+            var r = Dlg.Show(this, L.F("ui.it_contains_shortcuts_arg0_stored_only_inside_the_popup_return_them", links.Count),
                              "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (r == MessageBoxResult.Cancel) return;
             if (r == MessageBoxResult.Yes) RestoreLinks(p, links);
@@ -311,7 +311,7 @@ public partial class MainWindow
         if (HasVaultFiles(p.Name))
         {
             var r = Dlg.Show(this,
-                L.F("В папке попапа лежат перенесённые файлы:\n{0}\n\nВернуть их на рабочий стол?\n\nДа: вернуть\nНет: оставить в папке (ссылок на них больше не будет)\nОтмена: не удалять попап", S.Vault.FolderFor(p.Name)),
+                L.F("ui.the_popup_folder_contains_moved_files_arg0_return_them_to_the_deskto", S.Vault.FolderFor(p.Name)),
                 "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (r == MessageBoxResult.Cancel) return;
             if (r == MessageBoxResult.Yes)
@@ -319,7 +319,7 @@ public partial class MainWindow
                 (int moved, List<string> errors) res = (0, new List<string>());
                 Try(() => res = ReturnAll(p.Name));
                 if (res.errors.Count > 0 && Dlg.Show(this,
-                        L.T("Не удалось вернуть:") + "\n" + string.Join("\n", res.errors) + "\n\n" + L.T("Всё равно удалить попап?"),
+                        L.T("ui.could_not_return") + "\n" + string.Join("\n", res.errors) + "\n\n" + L.T("ui.delete_the_popup_anyway"),
                         "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { Reload(); return; }
             }
         }
@@ -331,7 +331,7 @@ public partial class MainWindow
     {
         var p = Fresh(pn.Popup);
         if (Dlg.Show(this,
-                L.F("Удалить попап «{0}»?\nВсе его элементы появятся на рабочем столе: перенесённые файлы вернутся, остальное станет ярлыками. Программы и файлы на своих местах останутся.", p.Name),
+                L.F("ui.delete_popup_arg0_all_its_items_will_appear_on_the_desktop_moved_fil", p.Name),
                 "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         int n = 0;
@@ -343,17 +343,17 @@ public partial class MainWindow
             {
                 try { if (ToDesktop(p, it)) n++; }
                 catch (Exception ex) when (ex is OperationException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-                { errors.Add(it.Name + ": " + ex.Message); }
+                { errors.Add(it.Name + ": " + ErrorText.Of(ex)); }
             }
             if (HasVaultFiles(p.Name)) { var r = ReturnAll(p.Name); n += r.moved; errors.AddRange(r.errors); }
         }
         finally { Mouse.OverrideCursor = null; }
 
         if (errors.Count > 0 && Dlg.Show(this,
-                L.T("Не удалось вынести на рабочий стол:") + "\n" + string.Join("\n", errors) + "\n\n" + L.T("Всё равно удалить попап?"),
+                L.T("ui.could_not_put_on_the_desktop") + "\n" + string.Join("\n", errors) + "\n\n" + L.T("ui.delete_the_popup_anyway"),
                 "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { Reload(); return; }
         Remove(p);
-        Info(L.F("Готово. Элементов на рабочем столе: {0}", n));
+        Info(L.F("ui.done_items_on_the_desktop_arg0", n));
     }
 
     // Убирает ярлык попапа и его данные. Папка с перенесёнными файлами не затрагивается никогда.
@@ -427,8 +427,8 @@ public partial class MainWindow
         finally { Mouse.OverrideCursor = null; }
         Reload();
         Info(busy.Count == 0
-            ? L.T("Готово: ярлыки на рабочем столе обновлены.")
-            : L.T("Не удалось обновить ярлыки: на рабочем столе уже есть другие ярлыки с такими именами:") + "\n" + string.Join(", ", busy));
+            ? L.T("ui.done_desktop_shortcuts_updated")
+            : L.T("ui.could_not_update_shortcuts_the_desktop_already_has_other_shortcuts_w") + "\n" + string.Join(", ", busy));
     }
 
     // При первом запуске после обновления с версии 1.x: предлагает превратить старые папки в попапы (спрашивает один раз)
@@ -437,13 +437,13 @@ public partial class MainWindow
         if (!LegacyImporter.Pending) return;
         var folders = LegacyImporter.Folders();
         var r = Dlg.Show(this,
-            L.F("Найдены попапы из прошлой версии: {0}.\nСоздать из них новые попапы? Старые папки не изменятся: их содержимое добавится как ссылки.", folders.Count),
+            L.F("ui.popups_from_the_previous_version_found_arg0_create_new_popups_from_t", folders.Count),
             "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (r == MessageBoxResult.Yes)
         {
             LegacyImporter.Run(S, folders);
             Reload();
-            Info(L.T("Готово. Проверьте новые попапы; старые папки можно удалить, когда убедитесь, что всё на месте."));
+            Info(L.T("ui.done_check_the_new_popups_you_can_delete_the_old_folders_once_you_ar"));
         }
         else LegacyImporter.MarkDone();
     }
@@ -455,9 +455,10 @@ public partial class MainWindow
         SetSidebar(false);
         int restored = 0, rebound = 0, imported = 0;
         List<string> busy;
+        List<string> vaultFailed;
         var oldFolders = LegacyImporter.Folders();
         if (oldFolders.Count > 0 && Dlg.Show(this,
-                L.F("Найдены старые папки версии 1.x: {0}.\nСоздать из них попапы? Содержимое добавится как ссылки, сами папки не изменятся.", oldFolders.Count),
+                L.F("ui.old_version_1_x_folders_found_arg0_create_popups_from_them_contents", oldFolders.Count),
                 "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             imported = LegacyImporter.Run(S, oldFolders);
 
@@ -470,15 +471,19 @@ public partial class MainWindow
                 restored += p.Hidden.Count;
                 Try(() => S.Popups.Update(p.Id, x => { foreach (var k in x.Hidden.ToList()) x.Unhide(k); }));
             }
+            // После импорта и восстановления проверяем также все ранее созданные попапы.
+            // CreatePopup создаёт каталог только для новых; эта операция закрывает старый пробел.
+            vaultFailed = S.EnsurePopupVaultFolders();
             busy = RefreshAllShortcuts();
         }
         finally { Mouse.OverrideCursor = null; }
         Reload();
-        var msg = L.T("Готово.");
-        if (rebound > 0) msg += "\n" + L.F("Перепривязано ярлыков: {0}", rebound);
-        if (imported > 0) msg += "\n" + L.F("Импортировано старых папок: {0}", imported);
-        if (restored > 0) msg += "\n" + L.F("Возвращено скрытых элементов: {0}", restored);
-        if (busy.Count > 0) msg += "\n\n" + L.T("На рабочем столе уже есть чужие ярлыки с такими именами:") + "\n" + string.Join(", ", busy);
+        var msg = L.T("ui.done");
+        if (rebound > 0) msg += "\n" + L.F("ui.shortcuts_re_linked_arg0", rebound);
+        if (imported > 0) msg += "\n" + L.F("ui.old_folders_imported_arg0", imported);
+        if (restored > 0) msg += "\n" + L.F("ui.hidden_items_restored_arg0", restored);
+        if (vaultFailed.Count > 0) msg += "\n\n" + L.F("ui.popup_folders_not_created_arg0", string.Join(", ", vaultFailed));
+        if (busy.Count > 0) msg += "\n\n" + L.T("ui.the_desktop_already_has_other_shortcuts_with_these_names") + "\n" + string.Join(", ", busy);
         Info(msg);
     }
 
@@ -492,7 +497,7 @@ public partial class MainWindow
         if (rel == null || rel.Version <= UpdateFlow.Current) return;
         if (AppSettings.Current.SkipVersion == rel.Version.ToString()) return;
         _release = rel;
-        UpdateText.Text = L.F("Доступна версия {0} (у вас {1})", rel.Version, UpdateFlow.Current);
+        UpdateText.Text = L.F("ui.version_arg0_is_available_you_have_arg1", rel.Version, UpdateFlow.Current);
         UpdateBar.Visibility = Visibility.Visible;
     }
 

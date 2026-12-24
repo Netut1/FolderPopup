@@ -114,11 +114,11 @@
         <Setter Property="ContextMenu">
             <Setter.Value>
                 <ContextMenu>
-                    <MenuItem Command="ApplicationCommands.Cut" Header="{local:Tr Вырезать}" Tag="&#xE8C6;"/>
-                    <MenuItem Command="ApplicationCommands.Copy" Header="{local:Tr Копировать}" Tag="&#xE8C8;"/>
-                    <MenuItem Command="ApplicationCommands.Paste" Header="{local:Tr Вставить}" Tag="&#xE77F;"/>
+                    <MenuItem Command="ApplicationCommands.Cut" Header="{local:Tr ui.cut}" Tag="&#xE8C6;"/>
+                    <MenuItem Command="ApplicationCommands.Copy" Header="{local:Tr ui.copy}" Tag="&#xE8C8;"/>
+                    <MenuItem Command="ApplicationCommands.Paste" Header="{local:Tr ui.paste}" Tag="&#xE77F;"/>
                     <Separator/>
-                    <MenuItem Command="ApplicationCommands.SelectAll" Header="{local:Tr Выделить всё}" Tag="&#xE8B3;"/>
+                    <MenuItem Command="ApplicationCommands.SelectAll" Header="{local:Tr ui.select_all}" Tag="&#xE8B3;"/>
                 </ContextMenu>
             </Setter.Value>
         </Setter>

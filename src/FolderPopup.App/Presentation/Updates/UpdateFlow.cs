@@ -32,15 +32,15 @@ public static class UpdateFlow
         var rel = await GetLatestAsync();
         if (rel == null)
         {
-            if (!silent) Dlg.Show(owner, L.T("Не удалось проверить обновления. Проверьте подключение к интернету."), "Folder Popup");
+            if (!silent) Dlg.Show(owner, L.T("ui.could_not_check_for_updates_check_your_internet_connection"), "Folder Popup");
             return false;
         }
         if (rel.Version <= Current)
         {
-            if (!silent) Dlg.Show(owner, L.F("У вас последняя версия ({0}).", Current), "Folder Popup");
+            if (!silent) Dlg.Show(owner, L.F("ui.you_have_the_latest_version_arg0", Current), "Folder Popup");
             return false;
         }
-        var r = Dlg.Show(owner, L.F("Доступна версия {0} (у вас {1}).\nСкачать и установить сейчас?", rel.Version, Current),
+        var r = Dlg.Show(owner, L.F("ui.version_arg0_is_available_you_have_arg1_download_and_install_it_now", rel.Version, Current),
             "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Information);
         return r == MessageBoxResult.Yes && await InstallAsync(rel, owner);
     }
@@ -66,9 +66,9 @@ public static class UpdateFlow
 
         // запускаем только после явного согласия, с честным описанием проверки
         var note = res.Signature == SignatureState.Valid
-            ? L.T("Контрольная сумма и цифровая подпись установщика проверены.")
-            : L.T("Контрольная сумма совпала с указанной в релизе. Цифровой подписи у установщика нет.");
-        var ok = Dlg.Show(owner, note + "\n" + L.T("Запустить установщик сейчас?"), "Folder Popup",
+            ? L.T("ui.the_installer_checksum_and_digital_signature_were_verified")
+            : L.T("ui.the_checksum_matches_the_release_the_installer_has_no_digital_signat");
+        var ok = Dlg.Show(owner, note + "\n" + L.T("ui.run_the_installer_now"), "Folder Popup",
                           MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         if (!ok) return false;
         try { Process.Start(new ProcessStartInfo(res.Path!) { UseShellExecute = true })?.Dispose(); return true; }
@@ -77,12 +77,12 @@ public static class UpdateFlow
 
     static string FailureText(DownloadFailure f) => f switch
     {
-        DownloadFailure.NoDigest => L.T("В релизе нет контрольной суммы установщика, автоматическая установка отключена. Откроется страница релиза."),
-        DownloadFailure.DigestMismatch => L.T("Контрольная сумма скачанного файла не совпала с релизом. Файл удалён, установка отменена."),
-        DownloadFailure.BadSignature => L.T("Цифровая подпись установщика недействительна. Файл удалён, установка отменена."),
-        DownloadFailure.TooLarge => L.T("Файл установщика слишком большой. Установка отменена."),
-        DownloadFailure.UnexpectedHost => L.T("Адрес установщика не относится к GitHub. Откроется страница релиза."),
-        _ => L.T("Не удалось скачать установщик. Откроется страница релиза.")
+        DownloadFailure.NoDigest => L.T("ui.the_release_has_no_installer_checksum_so_automatic_installation_is_d"),
+        DownloadFailure.DigestMismatch => L.T("ui.the_downloaded_file_checksum_does_not_match_the_release_the_file_was"),
+        DownloadFailure.BadSignature => L.T("ui.the_installer_digital_signature_is_invalid_the_file_was_deleted_and"),
+        DownloadFailure.TooLarge => L.T("ui.the_installer_file_is_too_large_installation_cancelled"),
+        DownloadFailure.UnexpectedHost => L.T("ui.the_installer_address_is_not_on_github_the_release_page_will_open"),
+        _ => L.T("ui.could_not_download_the_installer_the_release_page_will_open")
     };
 
     static void OpenPage(ReleaseInfo rel)

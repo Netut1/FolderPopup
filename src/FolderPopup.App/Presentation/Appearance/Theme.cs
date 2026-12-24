@@ -23,7 +23,8 @@ public class ThemePreset
     public string Image { get; set; } = "";             // путь к картинке для фона (необязательно)
 
     [JsonIgnore] public bool Builtin { get; set; }
-    [JsonIgnore] public string DisplayName => Builtin ? L.T(Name) : Name;
+    [JsonIgnore] public string DisplayKey { get; set; } = "";
+    [JsonIgnore] public string DisplayName => Builtin ? L.T(DisplayKey) : Name;
 
     public ThemePreset Copy() => new()
     {
@@ -37,18 +38,18 @@ public static class Theme
     // Два встроенных пресета: тёмный (по мотивам панели задач Windows 11) и светлый (как в конвертере)
     public static readonly ThemePreset Dark = new()
     {
-        Id = "dark", Name = "Тёмная", Builtin = true, TextColor = "#FFFFFF", FillMode = "gradient",
+        Id = "dark", Name = "Dark", DisplayKey = "ui.dark", Builtin = true, TextColor = "#FFFFFF", FillMode = "gradient",
         Color1 = "#1C212B", Color2 = "#142259", IconColor = "#E5EAF3"
     };
 
     public static readonly ThemePreset Light = new()
     {
-        Id = "light", Name = "Светлая", Builtin = true, TextColor = "#0F172A", FillMode = "gradient",
+        Id = "light", Name = "Light", DisplayKey = "ui.light", Builtin = true, TextColor = "#0F172A", FillMode = "gradient",
         Color1 = "#E0F2FE", Color2 = "#BAE6FD", IconColor = "#1E293B"
     };
 
     // «Стандартный» пресет: цвета берутся из тёмной или светлой темы по выбранному режиму
-    public static readonly ThemePreset Standard = new() { Id = "standard", Name = "Стандартный", Builtin = true };
+    public static readonly ThemePreset Standard = new() { Id = "standard", Name = "Standard", DisplayKey = "ui.standard", Builtin = true };
 
     public static ThemePreset Current { get; private set; } = Dark;
     public static bool IsLight { get; private set; }               // выбранная тема светлая (по яркости заливки)

@@ -13,7 +13,7 @@ public static class HostActions
     public static void ShowProperties(string path)
     {
         if (!ShellVerbs.ShowProperties(path))
-            Dlg.Show(null, L.T("Не удалось открыть свойства:") + "\n" + path, "Folder Popup");
+            Dlg.Show(null, L.T("ui.could_not_open_properties") + "\n" + path, "Folder Popup");
     }
 
     public static async void Pack(bool rar, string path)
@@ -25,11 +25,11 @@ public static class HostActions
         }
         catch (ArchiveService.WinRarMissingException)
         {
-            Dlg.Show(null, L.T("WinRAR не найден. Установите WinRAR, чтобы создавать RAR-архивы."), "Folder Popup");
+            Dlg.Show(null, L.T("ui.winrar_not_found_install_winrar_to_create_rar_archives"), "Folder Popup");
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            Dlg.Show(null, L.T("Не удалось создать архив:") + "\n" + ex.Message, "Folder Popup");
+            Dlg.Show(null, L.T("ui.could_not_create_the_archive") + "\n" + ErrorText.Of(ex), "Folder Popup");
         }
     }
 }

@@ -8,7 +8,7 @@ using FolderPopup.Infrastructure.Windows;
 
 namespace FolderPopup.Presentation;
 
-/// <summary>Ячейка попапа: элемент попапа (наши данные) либо содержимое реальной папки.</summary>
+// Ячейка попапа: элемент попапа (наши данные) либо содержимое реальной папки.
 public sealed class Entry
 {
     public string Name = "";
@@ -23,16 +23,14 @@ public sealed class OpResult
 {
     public bool Ok { get; init; }
     public string Message { get; init; } = "";
-    /// <summary>Запись журнала, если действие можно отменить.</summary>
+    // Запись журнала, если действие можно отменить.
     public string? UndoId { get; init; }
     public static OpResult Success(string? undoId = null) => new() { Ok = true, UndoId = undoId };
     public static OpResult Fail(string msg) => new() { Ok = false, Message = msg };
 }
 
-/// <summary>
-/// Логика одного окна попапа без WPF: что показываем, как ходим по папкам, что делают действия.
-/// Окно только рисует и вызывает методы; все изменения данных идут через сервисы ядра.
-/// </summary>
+// Логика одного окна попапа без WPF: что показываем, как ходим по папкам, что делают действия.
+// Окно только рисует и вызывает методы; все изменения данных идут через сервисы ядра.
 public sealed class PopupSession
 {
     public const int Cols = 4, Rows = 4, PageSize = Cols * Rows;
@@ -46,7 +44,7 @@ public sealed class PopupSession
     public List<Entry> Entries { get; private set; } = new();
     public bool CanGoBack => _back.Count > 0;
 
-    /// <summary>В реальной папке показываем не больше стольких записей: больше не нужно и тормозит окно.</summary>
+    // В реальной папке показываем не больше стольких записей: больше не нужно и тормозит окно.
     public const int MaxFolderEntries = 500;
     public bool Truncated { get; private set; }
 
@@ -62,9 +60,7 @@ public sealed class PopupSession
         }
     }
 
-    // ---------- что показываем ----------
-
-    /// <summary>Перечитывает попап с диска (другое окно могло его изменить). false — попап удалён.</summary>
+    // Перечитывает попап с диска (другое окно могло его изменить). false — попап удалён.
     public bool Reload()
     {
         var fresh = _s.Repo.Load(PopupId);
@@ -97,7 +93,7 @@ public sealed class PopupSession
         if (Truncated) Entries.RemoveRange(MaxFolderEntries, Entries.Count - MaxFolderEntries);
     }
 
-    /// <summary>Содержимое реальной папки без скрытых файлов.</summary>
+    // Содержимое реальной папки без скрытых файлов.
     public static List<string> ListDir(string folder)
     {
         try
@@ -112,7 +108,7 @@ public sealed class PopupSession
 
     public bool IsMissing(Entry en) => en.Item != null && !_s.Exists(Popup, en.Item);
 
-    /// <summary>Путь к реальному файлу или папке; null — пути нет (приложения из «Пуск»).</summary>
+    // Путь к реальному файлу или папке; null — пути нет (приложения из «Пуск»).
     public string? FsPath(Entry en)
     {
         var it = en.Item;
@@ -120,7 +116,6 @@ public sealed class PopupSession
         return it.Kind == ItemKind.StartApp ? null : _s.RunPath(Popup, it);
     }
 
-    // ---------- открыть ----------
 
     public OpenOutcome Open(Entry en, bool confirmed, out string message)
     {
@@ -149,7 +144,7 @@ public sealed class PopupSession
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            message = ex.Message;
+            message = ErrorText.Of(ex);
             return OpenOutcome.Failed;
         }
     }
@@ -184,7 +179,7 @@ public sealed class PopupSession
     public bool CanRenameOnDisk(PopupItem it) => _s.Files.CanTouchOriginal(it);
     public bool CanRenameOnDisk(Entry en) => en.Item != null ? CanRenameOnDisk(en.Item) : _s.Policy.IsAllowed(en.FullPath);
 
-    /// <summary>Новое название элемента; при onDisk переименовывается и сам файл/папка (с журналом и отменой).</summary>
+    // Новое название элемента; при onDisk переименовывается и сам файл/папка (с журналом и отменой).
     public OpResult Relabel(PopupItem it, string name, bool onDisk) => Run(() =>
     {
         string? undo = null;
@@ -197,7 +192,7 @@ public sealed class PopupSession
         return undo;
     }, refreshShortcut: false);
 
-    /// <summary>Своё название для файла из реальной папки (alias) либо переименование на диске.</summary>
+    // Своё название для файла из реальной папки (alias) либо переименование на диске.
     public OpResult RenamePath(Entry en, string name, bool onDisk) => Run(() =>
     {
         if (onDisk)
@@ -219,7 +214,7 @@ public sealed class PopupSession
         return null;
     });
 
-    /// <summary>Порядок элементов в корне попапа.</summary>
+    // Порядок элементов в корне попапа.
     public OpResult Reorder(string dragId, string targetId, bool after) => Run(() =>
     {
         _s.Popups.Update(PopupId, p =>
@@ -237,9 +232,9 @@ public sealed class PopupSession
     public OpResult MoveItemInto(PopupItem item, PopupItem folder) => Run(() =>
     {
         var dest = folder.Target;
-        if (!Directory.Exists(dest)) throw new OperationException(ErrorCode.NotFound, "Папка не найдена: " + dest);
+        if (!Directory.Exists(dest)) throw new OperationException(ErrorCode.NotFound, "Folder not found: " + dest);
         if (_s.Policy.Check(dest) is SafetyVerdict.SystemLocation or SafetyVerdict.OwnData or SafetyVerdict.DriveRoot && item.Kind is ItemKind.App or ItemKind.Link)
-            throw new OperationException(ErrorCode.ProtectedPath, "Защищённое место: " + dest);
+            throw new OperationException(ErrorCode.ProtectedPath, "Protected location: " + dest);
 
         string? undo = null;
         switch (item.Kind)
@@ -258,7 +253,7 @@ public sealed class PopupSession
                 ShortcutFiles.CreateForApp(dest, item.Name, item.Target, item.Args, item.WorkDir);
                 break;
             default:
-                throw new OperationException(ErrorCode.NotAllowedForKind, "Приложение из «Пуск»");
+                throw new OperationException(ErrorCode.NotAllowedForKind, "Start menu application");
         }
         _s.Items.Remove(PopupId, item.Id);   // теперь элемент лежит внутри папки, а не в корне попапа
         _s.Icons.Delete(PopupId, item.Id);

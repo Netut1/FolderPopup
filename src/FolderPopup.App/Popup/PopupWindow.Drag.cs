@@ -161,7 +161,7 @@ public partial class PopupWindow
         _busy = true;
         try { ExternalDropCore(files, folder, keepInPlace); }
         catch (Exception ex) when (ex is OperationException or IOException or UnauthorizedAccessException or DomainException)
-        { Info(L.F("Не удалось выполнить перетаскивание:\n{0}", ErrorText.Of(ex))); }   // ошибка не должна пропадать молча
+        { Info(L.F("ui.the_drag_drop_failed_arg0", ErrorText.Of(ex))); }   // ошибка не должна пропадать молча
         finally { _busy = false; if (!_closed) Activate(); }
     }
 
@@ -204,7 +204,7 @@ public partial class PopupWindow
     {
         if (item.Kind is ItemKind.File or ItemKind.Folder)
         {
-            var r = Dlg.Show(this, L.F("Переместить «{0}» в папку «{1}» на диске?\nСсылки на него обновятся, действие можно отменить.", item.Name, folderItem.Name),
+            var r = Dlg.Show(this, L.F("ui.move_arg0_into_folder_arg1_on_disk_links_to_it_will_be_updated_the_a", item.Name, folderItem.Name),
                              "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) { RefreshView(); return; }
         }
@@ -216,7 +216,7 @@ public partial class PopupWindow
     {
         var r = _session.MovePaths(paths, destFolder);
         RefreshView();
-        if (!r.Ok) Info(L.T("Не удалось переместить:") + "\n" + r.Message);
+        if (!r.Ok) Info(L.T("ui.could_not_move") + "\n" + r.Message);
     }
 
     // Элемент вынесли из открытой папки за пределы окна: спрашиваем, куда его положить

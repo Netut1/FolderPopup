@@ -32,21 +32,21 @@
 ## Установка
 
 1. Скачайте `FolderPopup-Setup-<версия>.exe` из [последнего релиза](https://github.com/Netut1/FolderPopup/releases/latest) и запустите.
-2. Выберите язык, ставить только для себя (по умолчанию) или для всех пользователей, папку, автозапуск и ярлыки.
+2. Выберите язык, ставить только для себя, папку, автозапуск и ярлыки.
 3. Если от прошлой версии остались данные, установщик спросит, что с ними делать: сохранить и обновить (по умолчанию), сохранить с резервной копией или начать с чистого листа. Ничего не удаляется.
 
 Всё, что спрашивает установщик, можно задать из командной строки:
 
 ```
-FolderPopup-Setup-1.4.1.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=russian ^
+FolderPopup-Setup-1.4.4.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=russian ^
     /TASKS="autostart,startmenuicon,!desktopicon" /DATAMODE=backup
 ```
 
 | Параметр | Значение |
 |---|---|
-| `/ALLUSERS` или `/CURRENTUSER` | для всех пользователей или только для себя |
+| `/ALLUSERS` или `/CURRENTUSER` | для всех пользователей (требуются права админа) или только для себя |
 | `/DIR="…"` | папка установки |
-| `/LANG=english\|french\|german\|russian` | язык установщика и программы (китайский выбирается в программе: Настройки → Основные → Язык) |
+| `/LANG=english\|french\|german\|russian\|chinese` | язык установщика и программы |
 | `/TASKS="…"` | `autostart`, `startmenuicon`, `desktopicon`, `explorernew` (с `!` — выключить) |
 | `/DATAMODE=keep\|backup\|fresh` | что делать с данными прежней установки (по умолчанию `keep`) |
 

@@ -51,16 +51,16 @@
                         <Image Source="/app.ico" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="Folder Popup" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{local:Tr Попапы на рабочем столе}" FontSize="12" Margin="14,2,8,0"
+                    <TextBlock Grid.Column="1" Text="{local:Tr ui.popups_on_your_desktop}" FontSize="12" Margin="14,2,8,0"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextSecondary}"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource TitleBtn}" Width="46" Height="38" FontSize="12" Content="&#xE921;" Click="Min_Click"
-                                ToolTip="{local:Tr Свернуть}" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                                ToolTip="{local:Tr ui.minimize}" WindowChrome.IsHitTestVisibleInChrome="True"/>
                         <Button x:Name="MaxBtn" Style="{StaticResource TitleBtn}" Width="46" Height="38" FontSize="12" Content="&#xE922;" Click="Max_Click"
-                                ToolTip="{local:Tr Развернуть}" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                                ToolTip="{local:Tr ui.maximize}" WindowChrome.IsHitTestVisibleInChrome="True"/>
                         <Button Style="{StaticResource TitleBtnClose}" Width="46" Height="38" FontSize="12" Content="&#xE8BB;" Click="Close_Click"
-                                ToolTip="{local:Tr Закрыть}" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                                ToolTip="{local:Tr ui.close}" WindowChrome.IsHitTestVisibleInChrome="True"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -82,9 +82,9 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    <Button Grid.Column="1" Content="{local:Tr Обновить}" Click="UpdateNow_Click" Margin="8,0,4,0" Padding="12,4"/>
+                    <Button Grid.Column="1" Content="{local:Tr ui.update}" Click="UpdateNow_Click" Margin="8,0,4,0" Padding="12,4"/>
                     <Button Grid.Column="2" Style="{StaticResource TitleBtn}" Width="30" Height="28" FontSize="10"
-                            Content="&#xE8BB;" ToolTip="{local:Tr Скрыть}" Click="UpdateHide_Click"/>
+                            Content="&#xE8BB;" ToolTip="{local:Tr ui.hide}" Click="UpdateHide_Click"/>
                 </Grid>
             </Border>
 
@@ -168,17 +168,17 @@
                 </Grid.RowDefinitions>
 
                 <!-- Заглавие панели -->
-                <Button Style="{StaticResource SideBtn}" Tag="&#xE700;" Content="{local:Tr Меню}" Click="Sidebar_Click"
+                <Button Style="{StaticResource SideBtn}" Tag="&#xE700;" Content="{local:Tr ui.menu}" Click="Sidebar_Click"
                         Margin="4,4,4,6" FontWeight="SemiBold"/>
 
                 <StackPanel Grid.Row="1">
-                    <Button Style="{StaticResource SideBtn}" Tag="&#xE710;" Content="{local:Tr Создать попап}" Click="Create_Click"/>
-                    <Button Style="{StaticResource SideBtn}" Tag="&#xE71B;" Content="{local:Tr Обновить ярлыки}" Click="Apply_Click"/>
-                    <Button Style="{StaticResource SideBtn}" Tag="&#xE895;" Content="{local:Tr Обновить попапы}" Click="Import_Click"/>
+                    <Button Style="{StaticResource SideBtn}" Tag="&#xE710;" Content="{local:Tr ui.create_popup}" Click="Create_Click"/>
+                    <Button Style="{StaticResource SideBtn}" Tag="&#xE71B;" Content="{local:Tr ui.update_shortcuts}" Click="Apply_Click"/>
+                    <Button Style="{StaticResource SideBtn}" Tag="&#xE895;" Content="{local:Tr ui.update_popups}" Click="Import_Click"/>
                 </StackPanel>
 
                 <Button Grid.Row="2" Style="{StaticResource SideBtn}" Margin="4,2,4,4" Tag="&#xE713;"
-                        Content="{local:Tr Настройки}" Click="Settings_Click"/>
+                        Content="{local:Tr ui.settings}" Click="Settings_Click"/>
             </Grid>
         </Border>
     </Grid>

@@ -1,0 +1,8 @@
+{
+  "accessibility.popup.back": "返回弹出窗口内容",
+  "accessibility.popup.open_explorer": "在文件资源管理器中打开弹出窗口文件夹",
+  "accessibility.popup.pin": "失去焦点时仍保持弹出窗口打开",
+  "accessibility.popup.page": "第 {0} 页，共 {1} 页",
+  "accessibility.popup.items": "弹出窗口内容：{0}",
+  "accessibility.item.missing": "未找到项目"
+}

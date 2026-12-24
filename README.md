@@ -32,21 +32,21 @@
 ## Install
 
 1. Download `FolderPopup-Setup-<version>.exe` from the [latest release](https://github.com/Netut1/FolderPopup/releases/latest) and run it.
-2. Choose the language, whether to install for you only (default) or for all users, the folder, autostart and shortcuts.
+2. Choose the language, whether to install for you only, the folder, autostart and shortcuts.
 3. If an earlier version left data behind, the installer asks what to do with it: keep and update (default), keep with a backup copy, or start fresh. Nothing is ever deleted.
 
 Everything the installer asks can also be given on the command line:
 
 ```
-FolderPopup-Setup-1.4.1.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
+FolderPopup-Setup-1.4.4.exe /VERYSILENT /ALLUSERS /DIR="C:\Apps\FolderPopup" /LANG=german ^
     /TASKS="autostart,startmenuicon,!desktopicon" /DATAMODE=backup
 ```
 
 | Option | Meaning |
 |---|---|
-| `/ALLUSERS` or `/CURRENTUSER` | install for everyone or only for you |
+| `/ALLUSERS` or `/CURRENTUSER` | install for everyone (only admin permission) or only for you |
 | `/DIR="…"` | installation folder |
-| `/LANG=english\|french\|german\|russian` | installer and program language (Chinese is selected in the program: Settings → General → Language) |
+| `/LANG=english\|french\|german\|russian\|chinese` | installer and program language |
 | `/TASKS="…"` | `autostart`, `startmenuicon`, `desktopicon`, `explorernew` (prefix with `!` to turn off) |
 | `/DATAMODE=keep\|backup\|fresh` | what to do with data of an earlier install (default `keep`) |
 
@@ -75,7 +75,7 @@ Tray menu: open the main window, settings, **undo last action**, exit.
 
 The program never deletes the folder with moved files, not even on uninstall. Uninstalling asks whether to keep or delete the data in `%AppData%\FolderPopup`.
 
-### Upgrading from version 1.x
+### Upgrading from version 1.x.x
 
 On first start the program offers to turn your old folders into popups (their contents are added as links, the folders stay untouched). The **Update popups** button does the same later and re-links old desktop shortcuts to the new program.
 

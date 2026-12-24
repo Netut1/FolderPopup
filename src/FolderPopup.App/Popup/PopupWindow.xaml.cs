@@ -62,16 +62,16 @@ public partial class PopupWindow : Window
         _fgColor = Theme.TextColorValue;   // цвет текста из выбранной темы
         _fg = new SolidColorBrush(_fgColor);
         FolderTitle.Foreground = BackBtn.Foreground = OpenBtn.Foreground = PinBtn.Foreground = _fg;
-        BackBtn.ToolTip = L.T("Назад");
-        OpenBtn.ToolTip = L.T("Открыть в Проводнике");
-        PinBtn.ToolTip = L.T("Не закрывать окно (чтобы перетаскивать файлы с рабочего стола)");
+        BackBtn.ToolTip = L.T("ui.back");
+        OpenBtn.ToolTip = L.T("ui.open_in_explorer");
+        PinBtn.ToolTip = L.T("ui.keep_this_window_open_to_drag_files_in_from_the_desktop");
 
         // Правая кнопка по ↗ открывает выбор между Vault и данными попапа.
         // Правая кнопка по ↗ открывает выбор между Vault и данными попапа.
         var openMenu = new ContextMenu();
         var vaultItem = new MenuItem
         {
-            Header = L.T("Открыть папку попапа"),
+            Header = L.T("ui.open_popup_folder"),
             Tag = "\uE838"
         };
         vaultItem.Click += (_, _) =>
@@ -82,7 +82,7 @@ public partial class PopupWindow : Window
 
         var dataItem = new MenuItem
         {
-            Header = L.T("Открыть данные попапа"),
+            Header = L.T("ui.open_popup_data_folder"),
             Tag = "\uE838"
         };
         dataItem.Click += (_, _) =>
@@ -114,9 +114,9 @@ public partial class PopupWindow : Window
 
         OpenBtn.ContextMenu = openMenu;
 
-        AutomationProperties.SetName(BackBtn, L.T("Назад"));
-        AutomationProperties.SetName(OpenBtn, L.T("Открыть в Проводнике"));
-        AutomationProperties.SetName(PinBtn, L.T("Не закрывать окно"));
+        AutomationProperties.SetName(BackBtn, L.Raw("accessibility.popup.back"));
+        AutomationProperties.SetName(OpenBtn, L.Raw("accessibility.popup.open_explorer"));
+        AutomationProperties.SetName(PinBtn, L.Raw("accessibility.popup.pin"));
         PreviewKeyDown += (_, _) => _kbdMode = true;
         PreviewMouseDown += (_, _) => _kbdMode = false;
 
@@ -263,8 +263,8 @@ public partial class PopupWindow : Window
 
     void SyncHeader()
     {
-        FolderTitle.Text = _session.Title + (_session.Truncated ? "  (" + L.F("первые {0}", PopupSession.MaxFolderEntries) + ")" : "");
-        AutomationProperties.SetName(Cells, FolderTitle.Text);
+        FolderTitle.Text = _session.Title + (_session.Truncated ? "  (" + L.F("ui.first_arg0", PopupSession.MaxFolderEntries) + ")" : "");
+        AutomationProperties.SetName(Cells, L.RawF("accessibility.popup.items", FolderTitle.Text));
         BackBtn.Visibility = _session.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -302,7 +302,7 @@ public partial class PopupWindow : Window
         }
 
         Dots.Children.Clear();
-        AutomationProperties.SetName(Dots, L.F("Страница {0} из {1}", _page + 1, pages));
+        AutomationProperties.SetName(Dots, L.RawF("accessibility.popup.page", _page + 1, pages));
         if (pages > 1)
             for (int i = 0; i < pages; i++)
                 Dots.Children.Add(new System.Windows.Shapes.Ellipse
@@ -375,12 +375,12 @@ public partial class PopupWindow : Window
             Child = panel,
             Cursor = Cursors.Hand,
             Opacity = missing ? 0.45 : 1,
-            ToolTip = missing ? L.T("Не найдено") : null,
+            ToolTip = missing ? L.T("ui.error.not_found") : null,
             ContextMenu = BuildMenu(en),
             AllowDrop = true
         };
         AutomationProperties.SetName(cell, en.Name);
-        if (missing) AutomationProperties.SetHelpText(cell, L.T("Не найдено"));
+        if (missing) AutomationProperties.SetHelpText(cell, L.Raw("accessibility.item.missing"));
         cell.GotKeyboardFocus += (_, _) => { if (_kbdMode) cell.BorderBrush = ring; };
         cell.LostKeyboardFocus += (_, _) => cell.BorderBrush = Brushes.Transparent;
         cell.MouseEnter += (_, _) => { if (_hintCell != cell) cell.Background = hover; };
@@ -414,7 +414,7 @@ public partial class PopupWindow : Window
             case OpenOutcome.Done: CloseSafe(); break;
             case OpenOutcome.Missing: if (en.Item != null) HandleMissing(en.Item); break;
             case OpenOutcome.NeedsConfirmation: ConfirmTampered(en); break;
-            default: Info(L.F("Не удалось открыть «{0}»:\n{1}", en.Name, msg)); break;
+            default: Info(L.F("ui.could_not_open_arg0_arg1", en.Name, msg)); break;
         }
     }
 
@@ -425,7 +425,7 @@ public partial class PopupWindow : Window
         try
         {
             var r = Dlg.Show(this,
-                L.F("Файл данных этого попапа был изменён вне программы.\nПроверьте, что вы доверяете содержимому, прежде чем запускать «{0}».", en.Name) + "\n\n" + L.T("Запустить?"),
+                L.F("ui.this_popup_s_data_file_was_changed_outside_the_program_make_sure_you", en.Name) + "\n\n" + L.T("ui.run_it"),
                 "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (r == MessageBoxResult.Yes) { _session.Trust(); OnClick(en, confirmed: true); }
         }
@@ -439,7 +439,7 @@ public partial class PopupWindow : Window
             try { WindowsProcessLauncher.Reveal(path); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
             CloseSafe();
         }
-        else Info(L.T("Не найдено:") + "\n" + path);
+        else Info(L.T("ui.error.not_found.prefix") + "\n" + path);
     }
 
     // Показывает ошибку, если операция не удалась, и перерисовывает текущее место
@@ -470,14 +470,14 @@ public partial class PopupWindow : Window
         {
             if (it.Kind is ItemKind.App or ItemKind.StartApp)
             {
-                var r = Dlg.Show(this, L.F("Приложение «{0}» не найдено.\n\nУбрать его из попапа?", it.Name),
+                var r = Dlg.Show(this, L.F("ui.app_arg0_was_not_found_remove_it_from_the_popup", it.Name),
                     "Folder Popup", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (r == MessageBoxResult.Yes) RemoveItem(it);
             }
             else
             {
                 var r = Dlg.Show(this,
-                    L.F("«{0}» не найден (возможно, его переместили).\n\nДа: указать новое расположение\nНет: убрать из попапа\nОтмена: ничего не делать", it.Name),
+                    L.F("ui.arg0_was_not_found_it_may_have_been_moved_yes_choose_a_new_location", it.Name),
                     "Folder Popup", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 if (r == MessageBoxResult.Yes) Relocate(it);
                 else if (r == MessageBoxResult.No) RemoveItem(it);
@@ -491,12 +491,12 @@ public partial class PopupWindow : Window
         string? path = null;
         if (it.Kind == ItemKind.Folder)
         {
-            var d = new OpenFolderDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
+            var d = new OpenFolderDialog { Title = L.F("ui.new_location_of_arg0", it.Name) };
             if (d.ShowDialog(this) == true) path = d.FolderName;
         }
         else
         {
-            var d = new OpenFileDialog { Title = L.F("Новое расположение «{0}»", it.Name) };
+            var d = new OpenFileDialog { Title = L.F("ui.new_location_of_arg0", it.Name) };
             if (d.ShowDialog(this) == true) path = d.FileName;
         }
         if (path == null) return;
@@ -538,7 +538,7 @@ public partial class PopupWindow : Window
     {
         if (!Directory.Exists(path))
         {
-            Info(L.T("Не найдено:") + "\n" + path);
+            Info(L.T("ui.error.not_found.prefix") + "\n" + path);
             return;
         }
 
@@ -554,7 +554,7 @@ public partial class PopupWindow : Window
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Info(L.T("Не удалось открыть папку:") + "\n" + ex.Message);
+            Info(L.T("ui.error.open_folder.prefix") + "\n" + ErrorText.Of(ex));
         }
     }
 

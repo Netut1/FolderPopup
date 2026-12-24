@@ -1,0 +1,8 @@
+{
+  "accessibility.popup.back": "Return to the popup contents",
+  "accessibility.popup.open_explorer": "Open the popup folder in File Explorer",
+  "accessibility.popup.pin": "Keep the popup window open when it loses focus",
+  "accessibility.popup.page": "Page {0} of {1}",
+  "accessibility.popup.items": "Popup contents: {0}",
+  "accessibility.item.missing": "Item not found"
+}

@@ -21,12 +21,12 @@ public static class AppPicker
 
         if (apps.Count == 0)
         {
-            Dlg.Show(owner, L.T("Не удалось получить список приложений из меню «Пуск»."), "Folder Popup");
+            Dlg.Show(owner, L.T("ui.could_not_get_the_list_of_apps_from_the_start_menu"), "Folder Popup");
             return null;
         }
 
         var boxes = apps.Select(a => new CheckBox { Content = a.Name, Tag = a, Margin = new Thickness(2, 3, 2, 3) }).ToList();
-        var search = new TextBox { Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8), ToolTip = L.T("Поиск") };
+        var search = new TextBox { Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8), ToolTip = L.T("ui.search") };
         var list = new StackPanel();
         foreach (var b in boxes) list.Children.Add(b);
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -39,8 +39,8 @@ public static class AppPicker
                     ? Visibility.Visible : Visibility.Collapsed;   // отмеченные галочки сохраняются и при скрытии
         };
 
-        var ok = new Button { Content = L.T("Добавить"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true, MinWidth = 96 };
+        var ok = new Button { Content = L.T("ui.add"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("ui.cancel"), IsCancel = true, MinWidth = 96 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
@@ -54,7 +54,7 @@ public static class AppPicker
 
         var w = new Window
         {
-            Title = L.T("Выберите приложения"), Content = grid, Owner = owner,
+            Title = L.T("ui.choose_apps"), Content = grid, Owner = owner,
             Width = 440, Height = 560, WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         ok.Click += (_, _) => w.DialogResult = true;

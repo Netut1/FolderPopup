@@ -31,7 +31,7 @@ public partial class App : System.Windows.Application
         {
             // Уже работает резидентный процесс: передаём ему команду и завершаемся
             if (cmd.Action != HostAction.None && !InstanceChannel.Send(cmd, 6000))
-                MessageBox.Show("Folder Popup не отвечает. Закройте его в диспетчере задач и запустите заново.", "Folder Popup",
+                MessageBox.Show(L.T("ui.application.unresponsive"), "Folder Popup",
                                 MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown();
             return;
@@ -93,7 +93,7 @@ public partial class App : System.Windows.Application
             {
                 AppSettings.Current.ExplorerNew = nm;
                 AppSettings.Current.Save();
-                if (nm) FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Enable(AppServices.ExePath, L.T("Попап"));
+                if (nm) FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Enable(AppServices.ExePath, L.T("ui.popup"));
                 else FolderPopup.Infrastructure.Windows.ExplorerNewMenu.Disable();
             }
         }

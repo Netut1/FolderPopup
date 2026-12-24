@@ -26,7 +26,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         SourceInitialized += OnSourceInit;
         WindowBackdrop.Attach(this);
-        EmptyHint.Text = L.T("Пока нет попапов.") + "\n" + L.T("Нажмите «Создать попап», чтобы начать.");
+        EmptyHint.Text = L.T("ui.popup_list.empty") + "\n" + L.T("ui.click_create_popup_to_get_started");
         _sbTimer.Tick += (_, _) => { _sbTimer.Stop(); SetSidebar(_sbWant); };
         Tree.PreviewMouseLeftButtonDown += Tree_PreviewLeftDown;
         Tree.PreviewMouseLeftButtonUp += Tree_PreviewLeftUp;
@@ -71,10 +71,10 @@ public partial class MainWindow : Window
     {
         var m = new System.Windows.Controls.ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         var max = WindowState == WindowState.Maximized;
-        m.Items.Add(MI(L.T(max ? "Свернуть в окно" : "Развернуть"), max ? "\uE923" : "\uE922", () => Max_Click(this, new RoutedEventArgs())));
-        m.Items.Add(MI(L.T("Свернуть"), "\uE921", () => WindowState = WindowState.Minimized));
+        m.Items.Add(MI(L.T(max ? "ui.restore_down" : "ui.maximize"), max ? "\uE923" : "\uE922", () => Max_Click(this, new RoutedEventArgs())));
+        m.Items.Add(MI(L.T("ui.minimize"), "\uE921", () => WindowState = WindowState.Minimized));
         m.Items.Add(new System.Windows.Controls.Separator());
-        m.Items.Add(MI(L.T("Закрыть"), "\uE8BB", Close));
+        m.Items.Add(MI(L.T("ui.close"), "\uE8BB", Close));
         m.IsOpen = true;
     }
 
@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         bool max = WindowState == WindowState.Maximized;
         Root.Margin = max ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
         MaxBtn.Content = max ? "\uE923" : "\uE922";
-        MaxBtn.ToolTip = L.T(max ? "Свернуть в окно" : "Развернуть");
+        MaxBtn.ToolTip = L.T(max ? "ui.restore_down" : "ui.maximize");
     }
 
     void Max_Click(object sender, RoutedEventArgs e) =>
@@ -201,7 +201,7 @@ public partial class MainWindow : Window
         if (report.Problems.Count > 0 && !_problemsShown)
         {
             _problemsShown = true;   // о проблеме с данными говорим один раз за запуск
-            Dispatcher.BeginInvoke(new Action(() => Info(L.T("Часть данных не удалось прочитать:") + "\n" + string.Join("\n", report.Problems))));
+            Dispatcher.BeginInvoke(new Action(() => Info(L.T("ui.some_data_could_not_be_read") + "\n" + string.Join("\n", report.Problems))));
         }
     }
     static bool _problemsShown;

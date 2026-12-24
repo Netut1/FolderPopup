@@ -1,0 +1,8 @@
+{
+  "accessibility.popup.back": "Revenir au contenu du popup",
+  "accessibility.popup.open_explorer": "Ouvrir le dossier du popup dans l’Explorateur de fichiers",
+  "accessibility.popup.pin": "Garder le popup ouvert lorsqu’il perd le focus",
+  "accessibility.popup.page": "Page {0} sur {1}",
+  "accessibility.popup.items": "Contenu du popup : {0}",
+  "accessibility.item.missing": "Élément introuvable"
+}

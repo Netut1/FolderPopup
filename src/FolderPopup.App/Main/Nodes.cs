@@ -21,7 +21,7 @@ public sealed class PopupNode : TreeNode
     public Popup Popup { get; }
     public string Id => Popup.Id;
     public string Name => Popup.Name;
-    public string IdText => L.T("ID") + ": " + Popup.Id;
+    public string IdText => L.T("ui.id") + ": " + Popup.Id;
     public string SizeText => _size ??= Format(DataSize(Popup.Id));
     public ObservableCollection<ItemNode> Items { get; }
 
@@ -39,7 +39,7 @@ public sealed class PopupNode : TreeNode
     }
 
     internal static string Format(long n) =>
-        n < 1024 * 1024 ? $"{Math.Max(1, n / 1024)} {L.T("КБ")}" : $"{n / 1024.0 / 1024.0:F1} {L.T("МБ")}";
+        n < 1024 * 1024 ? $"{Math.Max(1, n / 1024)} {L.T("ui.kb")}" : $"{n / 1024.0 / 1024.0:F1} {L.T("ui.mb")}";
 }
 
 public sealed class ItemNode : TreeNode
@@ -51,8 +51,8 @@ public sealed class ItemNode : TreeNode
     public ImageSource? Icon => AppServices.Instance.Icons.LoadSmall(IconService.IconPath(Owner.Id, Item.Id), 40);
     public string KindText => Item.Kind switch
     {
-        ItemKind.Folder => L.T("папка"), ItemKind.App => L.T("программа"), ItemKind.StartApp => L.T("приложение"),
-        ItemKind.Link => L.T("ярлык"), _ => L.T("файл")
+        ItemKind.Folder => L.T("ui.folder"), ItemKind.App => L.T("ui.program"), ItemKind.StartApp => L.T("ui.app"),
+        ItemKind.Link => L.T("ui.shortcut"), _ => L.T("ui.file")
     };
     public ObservableCollection<FsNode>? Children { get; }
 

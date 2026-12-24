@@ -16,8 +16,8 @@ public static class Prompt
         };
 
         // Кнопки как везде в программе: стиль «таблетка» из Styles.xaml с обычными отступами (16,8)
-        var ok = new Button { Content = L.T("OK"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true, MinWidth = 96 };
+        var ok = new Button { Content = L.T("ui.ok"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("ui.cancel"), IsCancel = true, MinWidth = 96 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
@@ -55,18 +55,18 @@ public static class Prompt
                                   Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed, MaxWidth = 340 };
         var cb = new CheckBox
         {
-            Content = L.T("Переименовать и на диске"), IsChecked = offerDisk && st.RenameOnDisk,
+            Content = L.T("ui.also_rename_on_disk"), IsChecked = offerDisk && st.RenameOnDisk,
             Margin = new Thickness(0, 0, 0, 6), Visibility = offerDisk ? Visibility.Visible : Visibility.Collapsed
         };
         var hint = new TextBlock
         {
-            Text = L.T("Изменится имя самого файла или папки. Ссылки во всех попапах обновятся, действие можно отменить."),
+            Text = L.T("ui.the_name_of_the_file_or_folder_itself_will_change_links_in_all_popup"),
             TextWrapping = TextWrapping.Wrap, Opacity = 0.65, FontSize = 11.5, MaxWidth = 340,
             Margin = new Thickness(0, 0, 0, 14), Visibility = offerDisk ? Visibility.Visible : Visibility.Collapsed
         };
 
-        var ok = new Button { Content = L.T("OK"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = L.T("Отмена"), IsCancel = true, MinWidth = 96 };
+        var ok = new Button { Content = L.T("ui.ok"), IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("ui.cancel"), IsCancel = true, MinWidth = 96 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
@@ -85,9 +85,9 @@ public static class Prompt
         {
             var name = tb.Text.Trim();
             disk = offerDisk && cb.IsChecked == true;
-            string? problem = name.Length == 0 ? L.T("Название не должно быть пустым.")
+            string? problem = name.Length == 0 ? L.T("ui.the_name_must_not_be_empty")
                 : disk && FolderPopup.Domain.PopupName.CheckFileName(name) != FolderPopup.Domain.NameProblem.None
-                    ? L.T("Для имени файла нельзя использовать символы \\ / : * ? \" < > | и зарезервированные имена.") : null;
+                    ? L.T("ui.a_file_name_cannot_contain_or_be_a_reserved_name") : null;
             if (problem != null) { err.Text = problem; err.Visibility = Visibility.Visible; return; }
             w.DialogResult = true;
         };

@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace FolderPopup.Presentation;
 
-/// <summary>Ячейка попапа. Для программ экранного доступа это элемент списка, который можно «нажать».</summary>
+// Ячейка попапа. Для программ экранного доступа это элемент списка, который можно «нажать».
 public sealed class CellBorder : Border
 {
     public Action? Activate { get; set; }
