@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -15,14 +15,20 @@ namespace FolderPopup.Presentation;
 /// <summary>Иконки элементов: свои PNG в данных попапа, иконки оболочки для реальных папок, иконка ярлыка на рабочем столе.</summary>
 public sealed class IconService
 {
-    const string IconsRev = "5";   // версия обработки иконок (как в версии 1.x): маленькие иконки растягиваются до общего размера
+    const int Size = 128;
     readonly ILinkStore _links;
+    readonly AppIconProvider _apps;
     readonly Dictionary<string, (long ticks, BitmapImage img)> _cache = new();
+    readonly object _work = new();      // значки получаются и записываются по одному
+    readonly object _desktop = new();
 
-    public IconService(ILinkStore links) { _links = links; ShellIconSource.Log = IconLog.Write; }
+    public IconService(ILinkStore links, AppIconProvider apps) { _links = links; _apps = apps; ShellIconSource.Log = IconLog.Write; }
 
     public static string IconsDir(string popupId) => Path.Combine(Config.PopupsDir, popupId, "icons");
     public static string IconPath(string popupId, string itemId) => Path.Combine(IconsDir(popupId), itemId + ".png");
+
+    // рядом с PNG: .letter — пока только буква, .manual — картинку выбрал пользователь, .src — откуда взят значок
+    static string Side(string popupId, string itemId, string ext) => Path.Combine(IconsDir(popupId), itemId + ext);
 
     // ---------- загрузка PNG ----------
 
@@ -72,21 +78,13 @@ public sealed class IconService
         catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException) { return null; }
     }
 
-    // ---------- иконки оболочки ----------
+    // ---------- значки оболочки (содержимое реальных папок) ----------
 
-    /// <summary>Иконка из оболочки Windows (файл, папка, shell:AppsFolder\...) в общем размере; null, если не вышло.</summary>
+    /// <summary>Значок из оболочки Windows в нужном размере; null, если не вышло.</summary>
     public static BitmapSource? ShellIcon(string parsingName, int size)
     {
-        using var h = ShellIconSource.TryGet(parsingName, size);
-        if (h == null) return null;
-        try
-        {
-            var bs = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                h.Value, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            bs.Freeze();
-            return IconNormalizer.Normalize(bs, size);
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return null; }
+        var px = AppIconProvider.Shell(parsingName);
+        return px == null ? null : IconComposer.FromPixels(px, size);
     }
 
     /// <summary>Последняя попытка для содержимого реальных папок: старый способ через ассоциацию.</summary>
@@ -106,42 +104,114 @@ public sealed class IconService
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException) { return null; }
     }
 
-    // ---------- свои иконки элементов ----------
-
-    string? SourceFor(Popup p, PopupItem it) => it.Kind switch
-    {
-        ItemKind.StartApp => StartAppsCatalog.ParsingName(it.Target),
-        ItemKind.Link => _links.PathOf(p.Id, it.Target),
-        _ => it.Target
-    };
+    // ---------- свои значки элементов ----------
 
     public bool Has(Popup p, PopupItem it) => File.Exists(IconPath(p.Id, it.Id));
 
-    /// <summary>Создаёт PNG иконки элемента (вызывать не из UI-потока).</summary>
-    public bool Ensure(Popup p, PopupItem it)
+    /// <summary>Нужно ли получать значок: его нет, вместо него буква или исходный файл изменился (программа обновилась).</summary>
+    public bool NeedsIcon(Popup p, PopupItem it)
     {
-        var dst = IconPath(p.Id, it.Id);
-        if (File.Exists(dst)) return true;
-        var src = SourceFor(p, it);
-        if (src == null)
-        {
-            IconLog.Write(it.Kind + " | «" + it.Name + "»: icon source was not found (" + it.Target + ")");
-            return false;
-        }
-        var bmp = ShellIcon(src, 128);
-        if (bmp == null) return false;
+        if (!Has(p, it)) return true;
+        if (File.Exists(Side(p.Id, it.Id, ".manual"))) return false;
+        if (File.Exists(Side(p.Id, it.Id, ".letter"))) return true;
         try
         {
-            Directory.CreateDirectory(IconsDir(p.Id));
-            WritePng(bmp, dst);
-            var marker = Path.Combine(IconsDir(p.Id), ".rev");
-            if (!File.Exists(marker)) File.WriteAllText(marker, IconsRev);
-            return true;
+            var src = Side(p.Id, it.Id, ".src");
+            if (!File.Exists(src)) return false;
+            var lines = File.ReadAllLines(src);
+            return lines.Length == 2 && (!File.Exists(lines[0]) || Stamp(lines[0]) != lines[1]);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>Повторяет попытки в фоне (оболочка при старте бывает занята), пока иконки не появятся или не выйдет время.</summary>
+    static string Stamp(string file) => File.GetLastWriteTimeUtc(file).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    enum Result { Unchanged, Letter, Real }
+
+    // Настоящий значок записывается поверх чего угодно, буква — только на пустое место
+    Result Fetch(Popup p, PopupItem it, bool force = false)
+    {
+        lock (_work)
+        {
+            try
+            {
+                // пока ждали очереди, пользователь мог выбрать картинку сам
+                if (!force && File.Exists(Side(p.Id, it.Id, ".manual")) && File.Exists(IconPath(p.Id, it.Id))) return Result.Unchanged;
+                Directory.CreateDirectory(IconsDir(p.Id));
+                var dst = IconPath(p.Id, it.Id);
+                var (bmp, source) = Find(p, it);
+                if (bmp != null)
+                {
+                    WritePng(bmp, dst);
+                    File.Delete(Side(p.Id, it.Id, ".letter"));
+                    File.Delete(Side(p.Id, it.Id, ".manual"));
+                    var src = Side(p.Id, it.Id, ".src");
+                    if (source != null && File.Exists(source)) File.WriteAllLines(src, new[] { source, Stamp(source) });
+                    else File.Delete(src);
+                    return Result.Real;
+                }
+                if (File.Exists(dst)) return Result.Unchanged;
+                WritePng(IconComposer.Letter(it.Name, Size), dst);
+                File.WriteAllText(Side(p.Id, it.Id, ".letter"), "");
+                return Result.Letter;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                or InvalidOperationException or System.Runtime.InteropServices.COMException or OverflowException)
+            {
+                IconLog.Write(it.Kind + " | «" + it.Name + "»: " + ex.GetType().Name + " " + ex.Message);
+                return Result.Unchanged;
+            }
+        }
+    }
+
+    (BitmapSource?, string?) Find(Popup p, PopupItem it)
+    {
+        var query = new IconQuery { Name = it.Name };
+        switch (it.Kind)
+        {
+            case ItemKind.File:
+            case ItemKind.Folder:
+                // у файлов и папок значок тот, что показывает Проводник
+                return (ShellIcon(it.Target, Size), null);
+            case ItemKind.StartApp:
+                query.AppId = it.Target;
+                break;
+            case ItemKind.Link:
+                query.ShortcutPath = _links.PathOf(p.Id, it.Target);
+                break;
+            default:
+                query.Target = it.Target;
+                // у программы, добавленной файлом, сначала её собственный значок
+                if (AppRules.HasIcons(it.Target) && !AppRules.IsHostProgram(it.Target) && FileCheck.Exists(it.Target))
+                {
+                    var own = IconPixels.FromFile(it.Target, 0, 256);
+                    if (own != null && own.TryBounds(out _, out _, out _, out _)) return (IconComposer.FromPixels(own, Size), it.Target);
+                }
+                break;
+        }
+
+        var found = _apps.Find(query);
+        if (found != null)
+        {
+            var px = found.Pixels ?? (found.LogoFile != null ? IconComposer.ReadFile(found.LogoFile) : null);
+            if (px != null) return (IconComposer.FromPixels(px, Size, plateForWhite: found.LogoFile != null), found.SourceFile);
+        }
+        // ссылка на сайт: значок браузера от Windows здесь и есть правильный
+        if (it.Kind == ItemKind.Link && query.ShortcutPath.EndsWith(".url", StringComparison.OrdinalIgnoreCase)
+            && ShortcutEntry.Read(query.ShortcutPath)?.Target.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true)
+            return (ShellIcon(query.ShortcutPath, Size), null);
+
+        IconLog.Write(it.Kind + " | «" + it.Name + "»: значок не найден (" + it.Target + ")");
+        return (null, null);
+    }
+
+    /// <summary>Получает значок, если он нужен (вызывать не из UI-потока). true — настоящий значок на месте.</summary>
+    public bool Ensure(Popup p, PopupItem it) => !NeedsIcon(p, it) || Fetch(p, it) == Result.Real;
+
+    // паузы между повторами: сразу после входа в систему слабый компьютер отвечает не с первого раза
+    static readonly int[] Pauses = { 2, 8, 20, 45 };
+
+    /// <summary>Получает значки в фоне, повторяя с паузами; onIcon вызывается, когда картинка элемента изменилась.</summary>
     public void EnsureInBackground(Popup p, IReadOnlyList<PopupItem> items, int maxSeconds, Action<PopupItem> onIcon, Func<bool>? cancelled = null)
     {
         var left = items.ToList();
@@ -149,74 +219,68 @@ public sealed class IconService
         Sta.Run(() =>
         {
             var until = DateTime.UtcNow.AddSeconds(maxSeconds);
-            while (left.Count > 0 && DateTime.UtcNow < until)
+            for (int pass = 0; ; pass++)
             {
                 foreach (var it in left.ToList())
                 {
                     if (cancelled?.Invoke() == true) return;
-                    if (Ensure(p, it)) { left.Remove(it); onIcon(it); }
+                    if (!NeedsIcon(p, it)) { left.Remove(it); onIcon(it); continue; }   // уже получила другая задача
+                    var r = Fetch(p, it);
+                    if (r == Result.Real) left.Remove(it);
+                    if (r != Result.Unchanged) onIcon(it);
                 }
-                if (left.Count > 0) Thread.Sleep(700);
+                if (left.Count == 0 || pass >= Pauses.Length || DateTime.UtcNow.AddSeconds(Pauses[pass]) > until) return;
+                for (int i = 0; i < Pauses[pass] * 4; i++)
+                {
+                    if (cancelled?.Invoke() == true) return;
+                    Thread.Sleep(250);
+                }
+                _apps.Refresh();
             }
         });
     }
 
-    /// <summary>Пересоздаёт иконку заново поверх старой. Старая заменяется, только если новая получилась.</summary>
-    public bool Regenerate(Popup p, PopupItem it)
+    /// <summary>Получает значок заново. Старый заменяется, только если нашёлся настоящий. Выбранный вручную не трогаем без force.</summary>
+    public bool Regenerate(Popup p, PopupItem it, bool force = false)
     {
-        var src = SourceFor(p, it);
-        if (src == null)
-        {
-            IconLog.Write(it.Kind + " | «" + it.Name + "»: icon source was not found (" + it.Target + ")");
-            return false;
-        }
-        var bmp = ShellIcon(src, 128);
-        if (bmp == null) return false;
-        try
-        {
-            Directory.CreateDirectory(IconsDir(p.Id));
-            WritePng(bmp, IconPath(p.Id, it.Id));
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        if (!force && File.Exists(Side(p.Id, it.Id, ".manual"))) return true;
+        return Fetch(p, it, force) == Result.Real;
     }
 
-    public void MarkCurrent(string popupId)
+    /// <summary>Картинка, выбранная пользователем: png, ico или значок из exe и dll.</summary>
+    public bool SetManual(Popup p, PopupItem it, string file)
     {
-        try { Directory.CreateDirectory(IconsDir(popupId)); File.WriteAllText(Path.Combine(IconsDir(popupId), ".rev"), IconsRev); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var px = AppRules.HasIcons(file) ? IconPixels.FromFile(file, 0, 256) : IconComposer.ReadFile(file);
+        if (px == null) return false;
+        lock (_work)
+        {
+            try
+            {
+                Directory.CreateDirectory(IconsDir(p.Id));
+                WritePng(IconComposer.FromPixels(px, Size), IconPath(p.Id, it.Id));
+                File.Delete(Side(p.Id, it.Id, ".letter"));
+                File.Delete(Side(p.Id, it.Id, ".src"));
+                File.WriteAllText(Side(p.Id, it.Id, ".manual"), "");
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        }
     }
 
     public void Delete(string popupId, string itemId)
     {
-        try { File.Delete(IconPath(popupId, itemId)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (var ext in new[] { ".png", ".letter", ".manual", ".src" })
+            try { File.Delete(Side(popupId, itemId, ext)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    /// <summary>Старые иконки версии 1.x могли быть мелкими: один раз приводим к общему размеру.</summary>
-    public void MigrateIfNeeded(string popupId)
-    {
-        try
-        {
-            var dir = IconsDir(popupId);
-            if (!Directory.Exists(dir)) return;
-            var marker = Path.Combine(dir, ".rev");
-            if (File.Exists(marker) && File.ReadAllText(marker).Trim() == IconsRev) return;
-            foreach (var f in Directory.EnumerateFiles(dir, "*.png"))
-            {
-                var bmp = LoadPng(f);
-                if (bmp == null) continue;
-                WritePng(IconNormalizer.Normalize(bmp, 128), f);
-            }
-            File.WriteAllText(marker, IconsRev);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
+    // у каждой записи свой временный файл: две фоновые задачи не мешают друг другу
+    static string Temp(string path) => path + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
     static void WritePng(BitmapSource bmp, string path)
     {
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
-        var tmp = path + ".tmp";
+        var tmp = Temp(path);
         using (var fs = File.Create(tmp)) enc.Save(fs);
         File.Move(tmp, path, true);
     }
@@ -228,6 +292,11 @@ public sealed class IconService
 
     /// <summary>Рисует иконку 3x3 из наших PNG (оболочка не используется).</summary>
     public string BuildDesktopIcon(Popup p)
+    {
+        lock (_desktop) return Build(p);
+    }
+
+    string Build(Popup p)
     {
         bool light = Theme.IsLight;
         var items = p.Items.Take(9).ToList();
@@ -283,7 +352,7 @@ public sealed class IconService
         enc.Save(ms);
         var png = ms.ToArray();
 
-        var tmp = path + ".tmp";   // сначала временный файл, чтобы не остался битый .ico
+        var tmp = Temp(path);   // сначала временный файл, чтобы не остался битый .ico
         using (var w = new BinaryWriter(File.Create(tmp)))
         {
             w.Write((short)0); w.Write((short)1); w.Write((short)1);

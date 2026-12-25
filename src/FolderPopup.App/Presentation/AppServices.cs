@@ -30,6 +30,7 @@ public sealed class AppServices
     public ILinkStore Links { get; }
     public IOperationJournal Journal { get; }
     public IconService Icons { get; }
+    public AppIconProvider AppIcons { get; }
     public PathSafetyPolicy Policy { get; }
     public VaultService Vault { get; }
 
@@ -41,7 +42,8 @@ public sealed class AppServices
         Links = new FileLinkStore(Config.PopupsDir);
         Journal = new JsonlOperationJournal(Config.JournalFile);
         Policy = SystemPaths.CreatePolicy(Config.Dir);
-        StartApps = new StartAppsCatalog();
+        var startApps = new StartAppsCatalog();
+        StartApps = startApps;
         Items = new ItemService(Popups, new WindowsItemResolver(StartApps, ExePath), Links);
         Files = new FileActionService(new ManagedFileOperations(), new FileSystemProbe(), Journal, Policy, Popups, Config.TrashDir);
         Vault = new VaultService(VaultRoot, Files, new FileSystemProbe());
@@ -50,7 +52,8 @@ public sealed class AppServices
             new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                     Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) },
             id => Repo.Load(id) != null);
-        Icons = new IconService(Links);
+        AppIcons = new AppIconProvider(startApps);
+        Icons = new IconService(Links, AppIcons);
     }
 
     /// <summary>Корень хранилища оригиналов: из настроек либо %USERPROFILE%\FolderPopup.</summary>

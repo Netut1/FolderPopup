@@ -12,7 +12,7 @@
 
 #define AppName "Folder Popup"
 #ifndef AppVer
-  #define AppVer "1.4.3"
+  #define AppVer "1.4.4"
 #endif
 #define AppExe  "FolderPopup.exe"
 #define AppUrl  "https://github.com/Netut1/FolderPopup"

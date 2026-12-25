@@ -370,5 +370,10 @@
   "ui.error.io": "The file or folder operation failed. Check permissions and available disk space.",
   "ui.error.windows": "Windows could not complete this action.",
   "ui.error.unexpected": "The action failed because of an unexpected error.",
-  "ui.popup_folders_not_created_arg0": "Could not create storage folders for these popups: {0}"
+  "ui.popup_folders_not_created_arg0": "Could not create storage folders for these popups: {0}",
+  "ui.show_all": "Show all",
+  "ui.already_added": "Already added",
+  "ui.refresh_icon": "Refresh icon",
+  "ui.choose_icon": "Choose icon…",
+  "ui.icon_not_found": "Could not get the icon."
 }

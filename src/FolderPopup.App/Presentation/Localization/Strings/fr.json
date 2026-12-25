@@ -370,5 +370,10 @@
   "ui.windows_11": "Windows 11",
   "ui.application": "Application",
   "ui.style": "Style",
-  "ui.popup_folders_not_created_arg0": "Impossible de créer les dossiers de stockage de ces popups : {0}"
+  "ui.popup_folders_not_created_arg0": "Impossible de créer les dossiers de stockage de ces popups : {0}",
+  "ui.show_all": "Tout afficher",
+  "ui.already_added": "Déjà ajouté",
+  "ui.refresh_icon": "Actualiser l’icône",
+  "ui.choose_icon": "Choisir une icône…",
+  "ui.icon_not_found": "Impossible d’obtenir l’icône."
 }

@@ -18,7 +18,7 @@ namespace FolderPopup.Infrastructure.Windows
         readonly object _gate = new object();
         List<StartAppInfo>? _cache;
 
-        public StartAppsCatalog(TimeSpan? timeout = null) { _timeout = timeout ?? TimeSpan.FromSeconds(10); }
+        public StartAppsCatalog(TimeSpan? timeout = null) { _timeout = timeout ?? TimeSpan.FromSeconds(30); }
 
         public static string ParsingName(string appId) => Prefix + appId;
 
@@ -41,16 +41,17 @@ namespace FolderPopup.Infrastructure.Windows
         public bool Exists(string appId)
         {
             if (string.IsNullOrWhiteSpace(appId) || appId.IndexOfAny(new[] { '\0', '\r', '\n' }) >= 0) return false;
-            return RunWithTimeout(() =>
+            // не успели проверить — это не «не найдено»: на слабом компьютере ярлык не должен бледнеть
+            return RunWithTimeout<bool?>(() =>
             {
                 var iid = Native.IID_IShellItem;
                 if (Native.SHCreateItemFromParsingName(ParsingName(appId), IntPtr.Zero, ref iid, out var o) != 0) return false;
                 Native.Release(o);
                 return true;
-            });
+            }, TimeSpan.FromSeconds(3)) ?? true;
         }
 
-        T? RunWithTimeout<T>(Func<T> work)
+        T? RunWithTimeout<T>(Func<T> work, TimeSpan? limit = null)
         {
             T? result = default;
             Exception? error = null;
@@ -58,8 +59,16 @@ namespace FolderPopup.Infrastructure.Windows
             { IsBackground = true, Name = "StartApps" };
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
-            if (!t.Join(_timeout)) return default;   // поток остаётся фоновым и не мешает выходу
+            if (!t.Join(limit ?? _timeout)) return default;   // поток остаётся фоновым и не мешает выходу
             return error == null ? result : default;
+        }
+
+        // куда ведёт ярлык «Пуска»; у приложений Store пусто
+        static string TargetOf(IShellItem item)
+        {
+            if (item is not IShellItem2 item2) return "";   // тот же объект, освобождается вместе с item
+            var key = IconNative.TargetParsingPath;
+            return item2.GetString(ref key, out var p) == 0 ? Native.TakeString(p) ?? "" : "";
         }
 
         static List<StartAppInfo> Enumerate()
@@ -86,7 +95,11 @@ namespace FolderPopup.Infrastructure.Windows
                         var name = Native.TakeString(pName);
                         var id = Native.TakeString(pId);
                         if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(id))
-                            list.Add(new StartAppInfo(name!, id!));
+                        {
+                            var target = TargetOf(item);
+                            list.Add(new StartAppInfo(name!, id!, target,
+                                                      isJunk: AppRules.IsJunk(name!, id!, target, FileCheck.IsDeadTarget(target))));
+                        }
                     }
                     finally { Native.Release(item); }
                 }

@@ -14,7 +14,7 @@ namespace FolderPopup.Presentation;
 public static class DataMigration
 {
     /// <summary>Метка сборки: при её смене данные пересобираются заново.</summary>
-    public const string BuildTag = "1.4.3";
+    public const string BuildTag = "1.4.4-icons";
 
     static string Marker => Path.Combine(Config.Dir, "data.build");
 
@@ -50,9 +50,9 @@ public static class DataMigration
 
                         // 2. Иконки пересоздаются заново; если источника уже нет — остаётся прежняя иконка
                         p = s.Repo.Load(p.Id) ?? p;
+                        // Не нашлась — это не сбой: попап повторит попытку, когда его откроют
                         foreach (var it in p.Items.ToList())
-                            if (!s.Icons.Regenerate(p, it) && !s.Icons.Has(p, it)) clean = false;
-                        s.Icons.MarkCurrent(p.Id);
+                            if (!s.Icons.Regenerate(p, it) && !s.Icons.Has(p, it)) s.Icons.Ensure(p, it);
 
                         // 3. Ярлык на рабочем столе с новой иконкой
                         s.RefreshShortcut(p);

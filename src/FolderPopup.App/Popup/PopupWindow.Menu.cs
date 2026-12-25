@@ -47,6 +47,8 @@ public partial class PopupWindow
 
         if (it != null)
         {
+            Add(L.T("ui.refresh_icon"), () => RefreshIcon(it), "\uE72C");
+            Add(L.T("ui.choose_icon"), () => ChooseIcon(it), "\uEB9F");
             if (it.Kind != ItemKind.StartApp) Add(L.T("ui.open_location"), () => Reveal(_s.OriginalPath(_session.Popup, it)), "\uE838");
             m.Items.Add(new Separator());
             Add(L.T("ui.remove_from_popup"), () => RemoveItem(it), "\uE74D");   // удаляется только наша запись и наша иконка; файл остаётся
@@ -65,6 +67,44 @@ public partial class PopupWindow
             Dispatcher.InvokeAsync(() => { if (!_closed && !_busy && !_pinned && !IsActive) CloseSafe(); });
         };
         return m;
+    }
+
+    void RefreshIcon(PopupItem it)
+    {
+        var popup = _session.Popup;
+        Sta.Run(() =>
+        {
+            bool ok = _s.Icons.Regenerate(popup, it, force: true);
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_closed) return;
+                if (ok) IconChanged(it.Id);
+                else Info(L.T("ui.icon_not_found"));
+            });
+        });
+    }
+
+    void ChooseIcon(PopupItem it)
+    {
+        _busy = true;
+        try
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Filter = "PNG, ICO, EXE, DLL|*.png;*.ico;*.exe;*.dll;*.jpg;*.bmp" };
+            if (d.ShowDialog(this) != true) return;
+            var popup = _session.Popup;
+            var file = d.FileName;
+            Sta.Run(() =>   // очередь значков может быть занята: окно не ждёт
+            {
+                bool ok = _s.Icons.SetManual(popup, it, file);
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (_closed) return;
+                    if (ok) IconChanged(it.Id);
+                    else Info(L.T("ui.icon_not_found"));
+                });
+            });
+        }
+        finally { _busy = false; if (!_closed) Activate(); }
     }
 
     // «Копировать как путь»: путь в кавычках, как в Проводнике

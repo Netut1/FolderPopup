@@ -290,8 +290,8 @@ public sealed class PopupSession
 
     public void EnsureIcons(Action<PopupItem> onIcon, Func<bool> cancelled)
     {
-        var missing = Popup.Items.Where(i => !_s.Icons.Has(Popup, i)).ToList();
+        var missing = Popup.Items.Where(i => _s.Icons.NeedsIcon(Popup, i)).ToList();
         if (missing.Count == 0) return;
-        _s.Icons.EnsureInBackground(Popup, missing, 8, it => { onIcon(it); }, cancelled);
+        _s.Icons.EnsureInBackground(Popup, missing, 90, it => { onIcon(it); }, cancelled);
     }
 }

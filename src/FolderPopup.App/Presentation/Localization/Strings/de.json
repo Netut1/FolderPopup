@@ -370,5 +370,10 @@
   "ui.material_design_3": "Material Design 3",
   "ui.popup": "Popup",
   "ui.windows_11": "Windows 11",
-  "ui.popup_folders_not_created_arg0": "Speicherordner für diese Popups konnten nicht erstellt werden: {0}"
+  "ui.popup_folders_not_created_arg0": "Speicherordner für diese Popups konnten nicht erstellt werden: {0}",
+  "ui.show_all": "Alles anzeigen",
+  "ui.already_added": "Bereits hinzugefügt",
+  "ui.refresh_icon": "Symbol aktualisieren",
+  "ui.choose_icon": "Symbol auswählen…",
+  "ui.icon_not_found": "Das Symbol konnte nicht abgerufen werden."
 }

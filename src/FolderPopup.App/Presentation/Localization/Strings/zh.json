@@ -370,5 +370,10 @@
   "ui.material_design_3": "Material Design 3",
   "ui.popup": "弹出窗口",
   "ui.windows_11": "Windows 11",
-  "ui.popup_folders_not_created_arg0": "无法为以下弹出窗口创建存储文件夹：{0}"
+  "ui.popup_folders_not_created_arg0": "无法为以下弹出窗口创建存储文件夹：{0}",
+  "ui.show_all": "显示全部",
+  "ui.already_added": "已添加",
+  "ui.refresh_icon": "刷新图标",
+  "ui.choose_icon": "选择图标…",
+  "ui.icon_not_found": "无法获取图标。"
 }

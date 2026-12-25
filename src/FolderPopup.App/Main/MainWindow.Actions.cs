@@ -103,14 +103,16 @@ public partial class MainWindow
     {
         try
         {
-            var picked = await AppPicker.PickAsync(this);
+            var picked = await AppPicker.PickAsync(this, Fresh(pn.Popup).Items);
             if (picked == null || picked.Count == 0) return;
-            AddPaths(pn, picked.Select(a => StartAppsCatalog.ParsingName(a.AppId)));
+            var named = picked.Where(a => a.ExePath.Length > 0).GroupBy(a => a.ExePath, StringComparer.OrdinalIgnoreCase)
+                              .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
+            AddPaths(pn, picked.Select(AppPicker.PathFor).ToList(), named);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { App.LogError(ex); Info(ErrorText.Of(ex)); }
     }
 
-    void AddPaths(PopupNode pn, IEnumerable<string> paths)
+    void AddPaths(PopupNode pn, IEnumerable<string> paths, IReadOnlyDictionary<string, string>? names = null)
     {
         AddResult? res = null;
         Mouse.OverrideCursor = Cursors.Wait;
@@ -118,9 +120,14 @@ public partial class MainWindow
         finally { Mouse.OverrideCursor = null; }
         if (res == null) return;
 
+        // программы из «Установленных приложений» добавляются файлом: возвращаем им их название
+        if (names != null)
+            foreach (var i in res.Added)
+                if (names.TryGetValue(i.Target, out var title)) Try(() => S.Items.Relabel(pn.Id, i.Id, title));
+
         var popup = Fresh(pn.Popup);
-        var pending = res.Added.Where(i => !S.Icons.Has(popup, i)).ToList();
-        if (pending.Count > 0)   // иконку не удалось получить сразу: ждём её в фоне (до минуты)
+        var pending = res.Added.Where(i => S.Icons.NeedsIcon(popup, i)).ToList();
+        if (pending.Count > 0)   // значки получаем в фоне: до этого в списке пусто, но окно не ждёт
             S.Icons.EnsureInBackground(popup, pending, 60, _ => Dispatcher.InvokeAsync(() =>
             {
                 var f = S.Repo.Load(pn.Id);
@@ -180,7 +187,15 @@ public partial class MainWindow
                     var picked = await AppPicker.PickAsync(this);
                     if (picked == null || picked.Count == 0) return;
                     foreach (var a in picked)
-                        try { ShortcutFiles.CreateForApp(target, a.Name, "explorer.exe", StartAppsCatalog.ParsingName(a.AppId), ""); }
+                        try
+                        {
+                            var path = AppPicker.PathFor(a);
+                            if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+                                File.Copy(path, ShortcutFiles.Unique(target, ShortcutFiles.Safe(a.Name), ".url"));
+                            else if (a.ExePath.Length > 0)
+                                ShortcutFiles.CreateForApp(target, a.Name, a.ExePath, "", Path.GetDirectoryName(a.ExePath) ?? "");
+                            else ShortcutFiles.CreateForApp(target, a.Name, "explorer.exe", path, "");
+                        }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { errors.Add(a.Name + ": " + ErrorText.Of(ex)); }
                     break;
                 }
@@ -410,7 +425,7 @@ public partial class MainWindow
         var busy = new List<string>();
         foreach (var p in S.Popups.LoadAll().Popups)
         {
-            var missing = p.Items.Where(i => !S.Icons.Has(p, i)).ToList();
+            var missing = p.Items.Where(i => S.Icons.NeedsIcon(p, i)).ToList();
             if (missing.Count > 0) S.Icons.EnsureInBackground(p, missing, 30, _ => S.RefreshShortcutAsync(S.Repo.Load(p.Id) ?? p));
             try { if (!S.Shortcuts.Create(p, S.Icons.BuildDesktopIcon(p))) busy.Add(p.Name); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { busy.Add(p.Name); }

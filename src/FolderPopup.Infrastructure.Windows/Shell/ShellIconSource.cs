@@ -29,35 +29,55 @@ namespace FolderPopup.Infrastructure.Windows
         /// <summary>Сюда уходит краткая причина, если иконку получить не удалось (для диагностики: какое приложение и почему).</summary>
         public static Action<string>? Log { get; set; }
 
-        public static HBitmapHandle? TryGet(string parsingName, int size, int tries = 3, TimeSpan? timeoutEach = null)
+        const int Pending = unchecked((int)0x8000000A);   // E_PENDING: оболочка ещё готовит значок
+        static readonly int[] Delays = { 150, 300, 600, 1200, 2500, 4000, 4000 };
+
+        /// <summary>
+        /// Слабому компьютеру нужно время: «ещё не готово» ждём с растущими паузами, а долгий ответ не бросаем
+        /// через несколько секунд. Всё идёт в отдельном потоке, общий предел — patience.
+        /// </summary>
+        public static HBitmapHandle? TryGet(string parsingName, int size, TimeSpan? patience = null)
         {
-            var timeout = timeoutEach ?? TimeSpan.FromSeconds(5);
+            var limit = patience ?? TimeSpan.FromSeconds(20);
             var reasons = new System.Collections.Generic.List<string>();
-            for (int i = 0; i < tries; i++)
+            HBitmapHandle? res = null;
+            var t = new Thread(() =>
             {
-                var flags = FlagSets[i % FlagSets.Length];
-                HBitmapHandle? res = null;
-                string why = "";
-                var t = new Thread(() => res = GetOnce(parsingName, size, flags, out why)) { IsBackground = true, Name = "ShellIcon" };
-                t.SetApartmentState(ApartmentState.STA);
-                t.Start();
-                if (!t.Join(timeout)) { reasons.Add("попытка " + (i + 1) + ": нет ответа оболочки за " + (int)timeout.TotalSeconds + " с"); }
-                else if (res != null) return res;
-                else reasons.Add("попытка " + (i + 1) + " (флаги " + flags + "): " + why);
-                if (i < tries - 1) Thread.Sleep(150);
+                var until = DateTime.UtcNow + limit;
+                int other = 0;   // ошибки не из-за неготовности: после трёх дальше ждать нечего
+                for (int i = 0; ; i++)
+                {
+                    var flags = FlagSets[other % FlagSets.Length];
+                    res = GetOnce(parsingName, size, flags, out var why, out var hr);
+                    if (res != null) return;
+                    lock (reasons) reasons.Add("попытка " + (i + 1) + " (флаги " + flags + "): " + why);
+                    if (hr != Pending && ++other >= FlagSets.Length) return;
+                    if (i >= Delays.Length || DateTime.UtcNow.AddMilliseconds(Delays[i]) >= until) return;
+                    Thread.Sleep(Delays[i]);
+                }
+            })
+            { IsBackground = true, Name = "ShellIcon" };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            bool finished = t.Join(limit);
+            if (finished && res != null) return res;
+            lock (reasons)
+            {
+                if (!finished) reasons.Add("нет ответа оболочки за " + (int)limit.TotalSeconds + " с");
+                Log?.Invoke(parsingName + " | " + string.Join("; ", reasons));
             }
-            Log?.Invoke(parsingName + " | " + string.Join("; ", reasons));
             return null;
         }
 
-        static HBitmapHandle? GetOnce(string parsingName, int size, int flags, out string why)
+        static HBitmapHandle? GetOnce(string parsingName, int size, int flags, out string why, out int hr)
         {
+            hr = 0;
             object? o = null;
             why = "";
             try
             {
                 var iid = Native.IID_IShellItemImageFactory;
-                int hr = Native.SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out o);
+                hr = Native.SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out o);
                 if (hr != 0) { why = "SHCreateItemFromParsingName 0x" + hr.ToString("X8"); return null; }
                 var f = (IShellItemImageFactory)o;
                 hr = f.GetImage(new SIZE { cx = size, cy = size }, flags, out var hbm);
@@ -66,7 +86,7 @@ namespace FolderPopup.Infrastructure.Windows
                 return null;
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException)
-            { why = ex.GetType().Name + " 0x" + ex.HResult.ToString("X8"); return null; }
+            { hr = ex.HResult; why = ex.GetType().Name + " 0x" + ex.HResult.ToString("X8"); return null; }
             finally { Native.Release(o); }
         }
     }

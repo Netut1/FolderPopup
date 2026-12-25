@@ -292,7 +292,8 @@ public partial class PopupWindow : Window
             var img = new System.Windows.Controls.Image { Width = 48, Height = 48, Margin = new Thickness(0, 0, 0, 6) };
             if (en.Item != null)
             {
-                img.Source = CachedIcon(en.Item.Id);   // наша собственная иконка (из кэша, который заполняется в фоне)
+                // наша собственная иконка (из кэша); пока её нет, плитка с буквой, а не пустое место
+                img.Source = CachedIcon(en.Item.Id) ?? IconComposer.Letter(en.Name, 96);
                 _imgById[en.Item.Id] = img;
             }
             else live.Add((en.FullPath, img));                         // содержимое реальной папки: иконки у Windows
@@ -590,11 +591,15 @@ public partial class PopupWindow : Window
     void EnsureIcons() =>
         _session.EnsureIcons(it => Dispatcher.InvokeAsync(() =>
         {
-            if (_closed) return;
-            _iconCache.TryRemove(it.Id, out _);   // иконка только что создана или обновлена
-            if (_imgById.TryGetValue(it.Id, out var img)) img.Source = CachedIcon(it.Id);
-            RefreshShortcutIcon();
+            if (!_closed) IconChanged(it.Id);
         }), () => _closed);
+
+    void IconChanged(string itemId)
+    {
+        _iconCache.TryRemove(itemId, out _);   // иконка только что создана или обновлена
+        if (_imgById.TryGetValue(itemId, out var img)) img.Source = CachedIcon(itemId);
+        RefreshShortcutIcon();
+    }
 
     // Иконка ярлыка на рабочем столе пересобирается, если состав попапа или иконки изменились
     void RefreshShortcutIcon() => _s.RefreshShortcutAsync(_session.Popup);

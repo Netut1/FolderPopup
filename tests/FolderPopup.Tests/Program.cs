@@ -44,9 +44,68 @@ static class Program
 
     static int Main()
     {
-        Names(); Paths(); Domain(); Legacy(); Repo(); Integrity(); Files(); Launch(); ManagedOps(); HostCmd(); Vault();
+        Names(); Paths(); Domain(); Legacy(); Repo(); Integrity(); Files(); Launch(); ManagedOps(); HostCmd(); Vault(); AppList(); Pixels();
         Console.WriteLine($"\nИтого: {T.Pass} ok, {T.Fail} fail");
         return T.Fail == 0 ? 0 : 1;
+    }
+
+    static void AppList()
+    {
+        T.Section("Список приложений и значки");
+        T.Ok(AppRules.TryPackagedId("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", out var fam, out var app) && app == "App" && fam.EndsWith("8bbwe"), "AUMID из Store");
+        T.Ok(!AppRules.TryPackagedId("Chrome", out _, out _), "обычное приложение не из Store");
+        T.Ok(AppRules.IsJunk("Uninstall X", "a", @"C:\x\unins000.exe", false), "удаление — мусор");
+        T.Ok(AppRules.IsJunk("Сайт", "a", "https://example.com", false), "ссылка на сайт — мусор");
+        T.Ok(AppRules.IsJunk("Игра", "a", @"C:\x\g.exe", true), "нет программы — мусор");
+        T.Ok(!AppRules.IsJunk("Telegram", "a", @"C:\x\Telegram.exe", false), "программа не мусор");
+        T.Ok(AppRules.IsInstallerExe(@"C:\x\OneDriveSetup.exe") && AppRules.IsInstallerExe("unins000.exe") && !AppRules.IsInstallerExe("steam.exe"), "установщики");
+        T.Ok(AppRules.ParseIconLocation("\"C:\\a b\\x.exe\",2") == (@"C:\a b\x.exe", 2), "путь и номер значка");
+        T.Ok(AppRules.SteamId("steam://rungameid/105600") == "105600", "номер игры Steam");
+
+        var manifest = "<Package xmlns='u' xmlns:uap='v'><Applications><Application Id='App'><uap:VisualElements Square44x44Logo='Assets\\L.png'/></Application></Applications></Package>";
+        T.Ok(StoreLogo.LogoPath(manifest, "App") == @"Assets\L.png", "логотип из манифеста");
+        T.Ok(StoreLogo.LogoPath("<", "App") == null, "битый манифест");
+        T.Ok(StoreLogo.PickBest(new[] { "L.scale-100.png", "L.targetsize-256.png", "L.targetsize-256_altform-unplated.png", @"contrast-black\L.targetsize-256.png", "Other.png" }, @"Assets\L.png")
+             == "L.targetsize-256_altform-unplated.png", "лучший вариант логотипа");
+
+        var start = new List<StartAppInfo> { new StartAppInfo("Blender", "b", @"C:\B\blender.exe"), new StartAppInfo("Terraria", "t", "steam://rungameid/105600") };
+        var installed = new[]
+        {
+            new InstalledEntry("1", "Blender 4.2", "", @"C:\B"),
+            new InstalledEntry("Steam App 105600", "Terraria", "", ""),
+            new InstalledEntry("Steam App 7", "Game", @"C:\g.ico", ""),
+            new InstalledEntry("2", "Steam", @"C:\S\uninstall.exe", @"C:\S"),
+            new InstalledEntry("3", "Microsoft Visual C++ Redistributable", @"C:\v.exe", ""),
+        };
+        var extra = Inventory.NotInStart(installed, start, f => f == @"C:\S\Steam.exe");
+        T.Ok(extra.Count == 2, "только то, чего нет в «Пуске»");
+        T.Ok(extra.Any(x => x.Entry.Name == "Game" && x.ExePath == ""), "игра Steam без ярлыка");
+        T.Ok(extra.Any(x => x.Entry.Name == "Steam" && x.ExePath == @"C:\S\Steam.exe"), "программа найдена рядом с деинсталлятором");
+    }
+
+    static void Pixels()
+    {
+        T.Section("Обработка пикселей");
+        byte[] Canvas() => new byte[64 * 64 * 4];
+        void Fill(byte[] px, int x0, int y0, int w, int h, byte v, byte a)
+        {
+            for (int y = y0; y < y0 + h; y++)
+                for (int x = x0; x < x0 + w; x++) { int i = (y * 64 + x) * 4; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = a; }
+        }
+        var empty = new PixelImage(64, 64, Canvas());
+        T.Ok(!empty.TryBounds(out _, out _, out _, out _), "пустая картинка");
+
+        var c = Canvas();
+        Fill(c, 0, 0, 64, 2, 120, 80); Fill(c, 0, 62, 64, 2, 120, 80); Fill(c, 0, 0, 2, 64, 120, 80); Fill(c, 62, 0, 2, 64, 120, 80);
+        Fill(c, 26, 26, 12, 12, 10, 255);
+        var framed = new PixelImage(64, 64, c);
+        T.Ok(framed.StripShellFrame() && framed.TryBounds(out var l, out _, out var w, out _) && l == 26 && w == 12, "рамка вокруг крошечного значка убрана");
+
+        var full = Canvas(); Fill(full, 0, 0, 64, 64, 90, 255);
+        T.Ok(!new PixelImage(64, 64, full).StripShellFrame(), "сплошная плитка не тронута");
+
+        var white = Canvas(); Fill(white, 16, 16, 24, 24, 255, 255);
+        T.Ok(new PixelImage(64, 64, white).IsWhiteGlyph() && !framed.IsWhiteGlyph(), "белый значок распознан");
     }
 
     static void Names()

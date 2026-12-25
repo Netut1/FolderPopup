@@ -80,12 +80,20 @@ namespace FolderPopup.Application
 
 namespace FolderPopup.Application
 {
-    /// <summary>Приложение из меню «Пуск».</summary>
+    /// <summary>Установленное приложение: из меню «Пуск» или только из «Установленных приложений».</summary>
     public sealed class StartAppInfo
     {
-        public StartAppInfo(string name, string appId) { Name = name; AppId = appId; }
+        public StartAppInfo(string name, string appId, string target = "", string exePath = "", bool isJunk = false)
+        { Name = name; AppId = appId; Target = target; ExePath = exePath; IsJunk = isJunk; }
         public string Name { get; }
+        /// <summary>AUMID в «Пуске»; у приложений не из «Пуска» пусто.</summary>
         public string AppId { get; }
+        /// <summary>Куда ведёт ярлык «Пуска» (файл или ссылка), если известно.</summary>
+        public string Target { get; }
+        /// <summary>Заполнено у приложений, которых нет в «Пуске»: запускаются по этому пути.</summary>
+        public string ExePath { get; }
+        /// <summary>Справка, удаление и тому подобное: по умолчанию не показывается.</summary>
+        public bool IsJunk { get; }
     }
 
     public interface IStartAppsCatalog
