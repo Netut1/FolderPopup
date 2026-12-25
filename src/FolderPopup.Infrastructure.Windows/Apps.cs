@@ -300,8 +300,19 @@ namespace FolderPopup.Infrastructure.Windows
                 steam ??= AppRules.SteamId(own.Target);
             }
 
-            // ярлыки той же программы: сначала с той же целью, затем с тем же названием
-            var same = shortcuts.Where(s => target.Length > 0 && string.Equals(s.Target, target, StringComparison.OrdinalIgnoreCase) && !AppRules.IsHostProgram(target))
+            // у программы, чей exe называется как установщик (SoftEther: vpnsetup.exe), первый значок в файле чужой:
+            // берём тот, что записан для неё в «Установленных приложениях» вместе с номером
+            if (AppRules.IsInstallerExe(target))
+                foreach (var e in installed)
+                {
+                    if (!string.Equals(e.Name, q.Name, StringComparison.CurrentCultureIgnoreCase)) continue;
+                    var (path, index) = AppRules.ParseIconLocation(e.DisplayIcon);
+                    if (path.Length > 0) yield return (path, index);
+                }
+
+            // ярлыки той же программы: сначала с той же целью, затем с тем же названием.
+            // Ярлык с аргументами запускает не саму программу (ярлыки попапов ведут на FolderPopup.exe со своими значками)
+            var same = shortcuts.Where(s => AppRules.IsSameLaunch(s.Target, s.Arguments, target))
                 .Concat(shortcuts.Where(s => string.Equals(s.Name, q.Name, StringComparison.CurrentCultureIgnoreCase)))
                 .ToList();
             if (steam != null) same.InsertRange(0, shortcuts.Where(s => AppRules.SteamId(s.Target) == steam));

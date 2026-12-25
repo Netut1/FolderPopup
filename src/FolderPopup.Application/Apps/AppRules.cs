@@ -62,6 +62,11 @@ namespace FolderPopup.Application
 
         public static bool IsInstallerExe(string path) => InstallerExe.IsMatch(FileName(path));
 
+        /// <summary>Ярлык запускает ровно эту программу: та же цель и без аргументов.</summary>
+        public static bool IsSameLaunch(string shortcutTarget, string arguments, string target) =>
+            target.Length > 0 && arguments.Trim().Length == 0 && !IsHostProgram(target) &&
+            string.Equals(shortcutTarget, target, StringComparison.OrdinalIgnoreCase);
+
         /// <summary>Файл, из которого можно достать значок.</summary>
         public static bool HasIcons(string path)
         {

@@ -14,7 +14,7 @@ namespace FolderPopup.Presentation;
 public static class DataMigration
 {
     /// <summary>Метка сборки: при её смене данные пересобираются заново.</summary>
-    public const string BuildTag = "1.4.4-icons";
+    public const string BuildTag = "1.4.5-icons2";
 
     static string Marker => Path.Combine(Config.Dir, "data.build");
 

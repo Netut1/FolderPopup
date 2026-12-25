@@ -182,7 +182,7 @@ public sealed class IconService
             default:
                 query.Target = it.Target;
                 // у программы, добавленной файлом, сначала её собственный значок
-                if (AppRules.HasIcons(it.Target) && !AppRules.IsHostProgram(it.Target) && FileCheck.Exists(it.Target))
+                if (AppRules.HasIcons(it.Target) && !AppRules.IsHostProgram(it.Target) && !AppRules.IsInstallerExe(it.Target) && FileCheck.Exists(it.Target))
                 {
                     var own = IconPixels.FromFile(it.Target, 0, 256);
                     if (own != null && own.TryBounds(out _, out _, out _, out _)) return (IconComposer.FromPixels(own, Size), it.Target);

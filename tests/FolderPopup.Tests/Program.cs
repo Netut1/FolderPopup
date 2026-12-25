@@ -61,6 +61,8 @@ static class Program
         T.Ok(AppRules.IsInstallerExe(@"C:\x\OneDriveSetup.exe") && AppRules.IsInstallerExe("unins000.exe") && !AppRules.IsInstallerExe("steam.exe"), "установщики");
         T.Ok(AppRules.ParseIconLocation("\"C:\\a b\\x.exe\",2") == (@"C:\a b\x.exe", 2), "путь и номер значка");
         T.Ok(AppRules.SteamId("steam://rungameid/105600") == "105600", "номер игры Steam");
+        T.Ok(AppRules.IsSameLaunch(@"C:\F\FolderPopup.exe", "", @"C:\f\folderpopup.exe"), "ярлык самой программы");
+        T.Ok(!AppRules.IsSameLaunch(@"C:\F\FolderPopup.exe", "--open ab12", @"C:\F\FolderPopup.exe"), "ярлык попапа не даёт значок программе");
 
         var manifest = "<Package xmlns='u' xmlns:uap='v'><Applications><Application Id='App'><uap:VisualElements Square44x44Logo='Assets\\L.png'/></Application></Applications></Package>";
         T.Ok(StoreLogo.LogoPath(manifest, "App") == @"Assets\L.png", "логотип из манифеста");
